@@ -33,7 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
         <div className="mt-auto pt-4">
           <Separator className="mb-3 bg-[var(--lt-border-subtle)]" />
-          <div className="flex items-center justify-between gap-2 px-1">
+          <div className="grid grid-cols-[repeat(auto-fill,2.5rem)] gap-2 px-1">
             <Link
               href="/"
               target="_blank"
