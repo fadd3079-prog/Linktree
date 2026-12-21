@@ -109,7 +109,8 @@ export function IdCard() {
   const strapHeight = useTransform([x, y], ([lx, ly]) => {
     const dx = lx as number;
     const dy = Math.max(22, STRAP_REST + (ly as number));
-    return Math.hypot(dx, dy);
+    // Extra 24px top bleed prevents a triangular corner gap at the viewport edge when rotated
+    return Math.hypot(dx, dy) + 24;
   });
 
   const strapScaleX = useTransform([x, y], ([lx, ly]) => {
@@ -348,11 +349,11 @@ export function IdCard() {
         <m.div
           aria-hidden="true"
           style={{
-            transformOrigin: "50% 0px",
+            transformOrigin: "50% 24px",
             rotate: strapRotate,
             scaleX: strapScaleX,
           }}
-          className="pointer-events-none absolute top-0 left-1/2 z-20 -ml-[12px] flex w-[24px] flex-col items-center select-none sm:-ml-[13px] sm:w-[26px]"
+          className="pointer-events-none absolute -top-[24px] left-1/2 z-20 -ml-[12px] flex w-[24px] flex-col items-center select-none sm:-ml-[13px] sm:w-[26px]"
         >
           <m.div
             className="relative w-full overflow-hidden shadow-[0_6px_16px_-4px_rgba(0,0,0,0.45)]"
