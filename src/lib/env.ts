@@ -10,6 +10,24 @@ export function supabaseAnonKey() {
   return value;
 }
 
+function isLocalUrl(value: string) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(value);
+}
+
 export function siteUrl() {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const onVercel = process.env.VERCEL === "1";
+
+  if (configured && (!onVercel || !isLocalUrl(configured))) {
+    return configured.replace(/\/+$/, "");
+  }
+
+  const vercelHost =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+    process.env.VERCEL_URL?.trim();
+  if (vercelHost) {
+    return `https://${vercelHost.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+  }
+
+  return configured || "http://localhost:3000";
 }
