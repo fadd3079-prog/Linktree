@@ -1,0 +1,296 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #fafafc;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: #09090b;
+  --primary-foreground: #fafafa;
+  --secondary: rgba(0, 0, 0, 0.04);
+  --secondary-foreground: #1d1d1f;
+  --muted: rgba(0, 0, 0, 0.04);
+  --muted-foreground: rgba(0, 0, 0, 0.58);
+  --accent: rgba(0, 0, 0, 0.04);
+  --accent-foreground: #1d1d1f;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.12);
+  --ring: #38bdf8;
+  --chart-1: #38bdf8;
+  --chart-2: #34d399;
+  --chart-3: #fbbf24;
+  --chart-4: #f472b6;
+  --chart-5: #a78bfa;
+  --radius: 0.625rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: #09090b;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: rgba(0, 0, 0, 0.04);
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: rgba(0, 0, 0, 0.08);
+  --sidebar-ring: #38bdf8;
+
+  /* Public Linktree visual tokens (matching Clone-Linktree light theme) */
+  --lt-bg-primary: #fafafc;
+  --lt-card: #ffffff;
+  --lt-card-hover: #f8f8fa;
+  --lt-card-border: rgba(0, 0, 0, 0.08);
+  --lt-card-border-hover: rgba(0, 0, 0, 0.16);
+  --lt-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --lt-card-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.05);
+  --lt-featured-bg: #09090b;
+  --lt-featured-bg-hover: #18181b;
+  --lt-featured-border: #09090b;
+  --lt-featured-border-hover: #27272a;
+  --lt-featured-text: #ffffff;
+  --lt-featured-subtext: rgba(255, 255, 255, 0.82);
+  --lt-featured-badge-bg: #2563eb;
+  --lt-featured-badge-text: #ffffff;
+  --lt-badge-bg: rgba(0, 0, 0, 0.04);
+  --lt-text-primary: #1d1d1f;
+  --lt-text-secondary: rgba(0, 0, 0, 0.58);
+  --lt-text-tertiary: #6e6e73;
+  --lt-name-gradient: linear-gradient(135deg, #0284c7 0%, #4f46e5 50%, #db2777 100%);
+  --lt-avatar-shadow: rgba(0, 0, 0, 0.08);
+  --lt-img-filter: invert(0);
+}
+
+.dark {
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --card: #0d1016;
+  --card-foreground: #f5f5f7;
+  --popover: #0d1016;
+  --popover-foreground: #f5f5f7;
+  --primary: #f5f5f7;
+  --primary-foreground: #09090b;
+  --secondary: rgba(255, 255, 255, 0.06);
+  --secondary-foreground: #f5f5f7;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: rgba(255, 255, 255, 0.62);
+  --accent: rgba(255, 255, 255, 0.08);
+  --accent-foreground: #f5f5f7;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #38bdf8;
+  --chart-1: #38bdf8;
+  --chart-2: #34d399;
+  --chart-3: #fbbf24;
+  --chart-4: #f472b6;
+  --chart-5: #a78bfa;
+  --sidebar: #090b10;
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(255, 255, 255, 0.06);
+  --sidebar-accent-foreground: #f5f5f7;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #38bdf8;
+
+  /* Public Linktree visual tokens (matching Clone-Linktree dark theme) */
+  --lt-bg-primary: #000000;
+  --lt-card: rgba(255, 255, 255, 0.04);
+  --lt-card-hover: rgba(255, 255, 255, 0.07);
+  --lt-card-border: rgba(255, 255, 255, 0.08);
+  --lt-card-border-hover: rgba(255, 255, 255, 0.16);
+  --lt-card-shadow: none;
+  --lt-card-shadow-hover: none;
+  --lt-featured-bg: linear-gradient(135deg, #1e3a8a 0%, #1e1b4b 100%);
+  --lt-featured-bg-hover: linear-gradient(135deg, #2563eb 0%, #312e81 100%);
+  --lt-featured-border: #3b82f6;
+  --lt-featured-border-hover: #60a5fa;
+  --lt-featured-text: #ffffff;
+  --lt-featured-subtext: rgba(255, 255, 255, 0.88);
+  --lt-featured-badge-bg: #3b82f6;
+  --lt-featured-badge-text: #ffffff;
+  --lt-badge-bg: rgba(255, 255, 255, 0.06);
+  --lt-text-primary: #f5f5f7;
+  --lt-text-secondary: rgba(255, 255, 255, 0.62);
+  --lt-text-tertiary: #8e8e93;
+  --lt-name-gradient: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #f472b6 100%);
+  --lt-avatar-shadow: rgba(0, 0, 0, 0.45);
+  --lt-img-filter: invert(1);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Signature public page canvas matching Clone-Linktree */
+.linktree-canvas {
+  min-height: 100vh;
+  background-color: var(--lt-bg-primary);
+  background-image: url("/bg.png");
+  background-repeat: no-repeat;
+  background-size: 100%;
+  background-position: -50vh 10%;
+  background-attachment: fixed;
+  color: var(--lt-text-primary);
+}
+
+@media screen and (max-width: 768px) {
+  .linktree-canvas {
+    background-size: 250%;
+    background-position: -50vh 30vh;
+  }
+}
+
+.linktree-name-gradient {
+  background: var(--lt-name-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.linktree-avatar-wrap {
+  filter: drop-shadow(0px 2px 6px var(--lt-avatar-shadow));
+}
+
+.linktree-hex-clip {
+  clip-path: url(#linktree-hex);
+}
+
+.linktree-card {
+  background: var(--lt-card);
+  border: 1px solid var(--lt-card-border);
+  box-shadow: var(--lt-card-shadow);
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.linktree-card:hover {
+  background: var(--lt-card-hover);
+  border-color: var(--lt-card-border-hover);
+  box-shadow: var(--lt-card-shadow-hover);
+}
+
+.linktree-card:active {
+  transform: scale(0.99);
+}
+
+.linktree-social-btn {
+  background: var(--lt-card);
+  border: 1px solid var(--lt-card-border);
+  box-shadow: var(--lt-card-shadow);
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.linktree-social-btn:hover {
+  background: var(--lt-card-hover);
+  border-color: var(--lt-card-border-hover);
+  box-shadow: var(--lt-card-shadow-hover);
+}
+
+.linktree-social-btn:active {
+  transform: scale(0.96);
+}
+
+.linktree-card-featured {
+  background: var(--lt-featured-bg);
+  border: 1px solid var(--lt-featured-border);
+  color: var(--lt-featured-text);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.linktree-card-featured:hover {
+  background: var(--lt-featured-bg-hover);
+  border-color: var(--lt-featured-border-hover);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.linktree-card-featured:active {
+  transform: scale(0.99);
+}
+
+.linktree-icon-adapt {
+  filter: var(--lt-img-filter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .linktree-card,
+  .linktree-social-btn,
+  .linktree-card-featured {
+    transition: none;
+  }
+}
