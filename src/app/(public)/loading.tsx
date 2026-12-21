@@ -4,16 +4,13 @@ export default function HomeLoading() {
   return (
     <main className="linktree-canvas flex justify-center" aria-busy="true" aria-label="Loading profile">
       <div className="relative flex min-h-screen w-full max-w-[580px] flex-col items-center px-4 pt-0 pb-10">
-        <div className="absolute top-4 right-4 z-30">
-          <Skeleton className="size-[34px] rounded-[8px]" />
-        </div>
-
-        <div className="mb-4 flex w-full max-w-[480px] flex-col items-center">
-          <Skeleton className="h-[66px] w-[24px] rounded-none sm:w-[26px]" />
-          <Skeleton className="-mt-[6px] h-[28px] w-[36px] rounded-[6px] sm:w-[38px]" />
+        <div className="mb-4 w-full max-w-[480px]">
+          <div className="relative h-[114px] w-full">
+            <Skeleton className="absolute bottom-[-6px] left-1/2 h-[30px] w-[32px] -translate-x-1/2 rounded-[6px]" />
+          </div>
           <Skeleton
             style={{ borderRadius: "4.84% / 7.6%" }}
-            className="-mt-[6px] aspect-[1280/816] w-full"
+            className="aspect-[1280/816] w-full"
           />
         </div>
 
@@ -45,6 +42,11 @@ export default function HomeLoading() {
               </div>
             ))}
           </div>
+        </div>
+
+        <div className="mt-8 mb-3 flex items-center justify-center gap-3">
+          <Skeleton className="h-[22px] w-[280px] max-w-[70vw] rounded-[6px]" />
+          <Skeleton className="size-[30px] rounded-[8px]" />
         </div>
       </div>
     </main>

@@ -49,10 +49,6 @@ export default async function HomePage() {
       <MotionShell>
         <div className="relative flex min-h-screen w-full min-w-0 max-w-[580px] flex-col items-center justify-between px-4 pt-0 pb-10 text-center">
           <div className="w-full">
-            <div className="absolute top-4 right-4 z-30">
-              <ThemeToggle size={34} />
-            </div>
-
             <header className="mb-4 flex flex-col items-center">
               <h1 className="sr-only">Mufaddhol — Fadd Graphics</h1>
               <IdCard />
@@ -89,7 +85,7 @@ export default async function HomePage() {
             </section>
           </div>
 
-          <footer className="mt-8 mb-3">
+          <footer className="mt-8 mb-3 flex items-center justify-center gap-3">
             <p className="text-[12px] leading-[22px] font-normal tracking-[-0.1px] text-[var(--lt-text-tertiary)] md:text-[13px]">
               © {currentYear} Fadd Graphics. All rights reserved.{" "}
               <a
@@ -101,6 +97,7 @@ export default async function HomePage() {
                 Mufaddhol
               </a>
             </p>
+            <ThemeToggle size={30} />
           </footer>
         </div>
       </MotionShell>
