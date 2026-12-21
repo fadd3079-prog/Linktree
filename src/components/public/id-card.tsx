@@ -106,20 +106,7 @@ export function IdCard() {
     return -(Math.atan2(dx, dy) * 180) / Math.PI;
   });
 
-  const strapHeight = useTransform([x, y], ([lx, ly]) => {
-    const dx = lx as number;
-    const dy = Math.max(22, STRAP_REST + (ly as number));
-    // Extra 24px top bleed prevents a triangular corner gap at the viewport edge when rotated
-    return Math.hypot(dx, dy) + 24;
-  });
 
-  const strapScaleX = useTransform([x, y], ([lx, ly]) => {
-    const dx = lx as number;
-    const dy = Math.max(22, STRAP_REST + (ly as number));
-    const ratio = Math.hypot(dx, dy) / STRAP_REST;
-    // Slight woven-fabric thinning when pulled taut, slight thickening if compressed
-    return clamp(1 / Math.sqrt(Math.max(ratio, 0.72)), 0.91, 1.04);
-  });
 
   // Card total rotation combines pendulum swing with strap angle for realistic weight
   const cardRotateZ = useTransform([strapRotate, swing], ([sr, sw]) => {
@@ -317,62 +304,52 @@ export function IdCard() {
 
   const cardElevated = dragging || hovered;
 
+  // Two-sided V lanyard: fixed anchors above viewport -> clip point following card drag.
+  const ropeLeft = useTransform([x, y], ([lx, ly]) => {
+    const cx = 240 + (lx as number);
+    const cy = 118 + (ly as number);
+    const sag = 14 + Math.max(0, -(ly as number)) * 0.08;
+    return `M 70 -30 Q ${(70 + cx) / 2 - 10} ${(cy - 30) / 2 + sag} ${cx} ${cy}`;
+  });
+  const ropeRight = useTransform([x, y], ([lx, ly]) => {
+    const cx = 240 + (lx as number);
+    const cy = 118 + (ly as number);
+    const sag = 14 + Math.max(0, -(ly as number)) * 0.08;
+    return `M 410 -30 Q ${(410 + cx) / 2 + 10} ${(cy - 30) / 2 + sag} ${cx} ${cy}`;
+  });
+
   return (
     <div
       className={`relative flex w-full max-w-[480px] flex-col items-center ${dragging ? "z-40" : "z-20"}`}
     >
       {/* Reserves exact layout height so dragging never causes CLS */}
-      <div aria-hidden="true" className="pointer-events-none h-[82px] w-full" />
+      <div aria-hidden="true" className="pointer-events-none h-[150px] w-full" />
 
-      {/* Top-anchored woven lanyard strap that dynamically tilts & stretches to the swivel ring */}
-      {reduce ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center select-none"
-        >
-          <div
-            className="relative h-[66px] w-[24px] overflow-hidden shadow-[0_6px_16px_-4px_rgba(0,0,0,0.45)] sm:w-[26px]"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(135deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 2px, transparent 2px, transparent 5px), linear-gradient(90deg, #171920 0%, #2b2f3a 50%, #171920 100%)",
-            }}
-          >
-            <div className="absolute inset-y-0 left-[3px] w-px bg-white/10" />
-            <div className="absolute inset-y-0 right-[3px] w-px bg-white/10" />
-            <div className="absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-black/45 to-transparent" />
-          </div>
-          <div className="-mt-[6px] flex h-[10px] w-[32px] items-center justify-center rounded-[3px] border border-white/25 bg-gradient-to-b from-zinc-200 via-zinc-400 to-zinc-600 shadow-[0_2px_6px_rgba(0,0,0,0.38)] sm:w-[34px]">
-            <div className="h-[1px] w-5 bg-white/50" />
-          </div>
-        </div>
-      ) : (
-        <m.div
-          aria-hidden="true"
-          style={{
-            transformOrigin: "50% 24px",
-            rotate: strapRotate,
-            scaleX: strapScaleX,
-          }}
-          className="pointer-events-none absolute -top-[24px] left-1/2 z-20 -ml-[12px] flex w-[24px] flex-col items-center select-none sm:-ml-[13px] sm:w-[26px]"
-        >
-          <m.div
-            className="relative w-full overflow-hidden shadow-[0_6px_16px_-4px_rgba(0,0,0,0.45)]"
-            style={{
-              height: strapHeight,
-              backgroundImage:
-                "repeating-linear-gradient(135deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 2px, transparent 2px, transparent 5px), linear-gradient(90deg, #171920 0%, #2b2f3a 50%, #171920 100%)",
-            }}
-          >
-            <div className="absolute inset-y-0 left-[3px] w-px bg-white/10" />
-            <div className="absolute inset-y-0 right-[3px] w-px bg-white/10" />
-            <div className="absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-black/45 to-transparent" />
-          </m.div>
-          {/* Buckle crimp collar moves straight with strap tip */}
-          <div className="-mt-[6px] flex h-[10px] w-[32px] shrink-0 items-center justify-center rounded-[3px] border border-white/25 bg-gradient-to-b from-zinc-200 via-zinc-400 to-zinc-600 shadow-[0_2px_6px_rgba(0,0,0,0.38)] sm:w-[34px]">
-            <div className="h-[1px] w-5 bg-white/50" />
-          </div>
-        </m.div>
-      )}
+      {/* Two-sided V lanyard: woven straps from above the viewport to the metal clip */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 480 160"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute -top-[74px] left-1/2 z-20 h-[160px] w-[480px] max-w-none -translate-x-1/2 overflow-visible select-none"
+      >
+        <defs>
+          <linearGradient id="lanyard-strap" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#14161d" />
+            <stop offset="45%" stopColor="#343947" />
+            <stop offset="55%" stopColor="#454c5e" />
+            <stop offset="100%" stopColor="#14161d" />
+          </linearGradient>
+        </defs>
+        {[ropeLeft, ropeRight].map((d, i) => (
+          <g key={i}>
+            <m.path d={d} fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth="17" strokeLinecap="round" transform="translate(0 3)" />
+            <m.path d={d} fill="none" stroke="url(#lanyard-strap)" strokeWidth="15" strokeLinecap="round" />
+            <m.path d={d} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="15" strokeDasharray="2 5" strokeLinecap="round" />
+            <m.path d={d} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeDasharray="5 4" transform="translate(-4.5 0)" />
+            <m.path d={d} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeDasharray="5 4" transform="translate(4.5 0)" />
+          </g>
+        ))}
+      </svg>
 
       {/* Movable Card + Swivel Clip Rig (pivots from exact swivel ring center at -16px above card) */}
       <m.div
