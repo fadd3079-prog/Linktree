@@ -101,6 +101,17 @@
   --lt-blur-surface: blur(18px) saturate(140%);
   --lt-blur-popover: blur(22px) saturate(150%);
 
+  /* Consistent 4px spacing & control height scale */
+  --lt-space-1: 4px;
+  --lt-space-2: 8px;
+  --lt-space-3: 12px;
+  --lt-space-4: 16px;
+  --lt-space-5: 20px;
+  --lt-space-6: 24px;
+  --lt-space-8: 32px;
+  --lt-control-height: 44px;
+  --lt-switch-off: rgba(15, 23, 42, 0.16);
+
   /* Consistent radius token scale */
   --lt-radius-surface: 16px;
   --lt-radius-card-sm: 12px;
@@ -194,6 +205,7 @@
   --lt-shadow-popover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 22px 54px -18px rgba(0, 0, 0, 0.85);
   --lt-blur-surface: blur(18px) saturate(135%);
   --lt-blur-popover: blur(22px) saturate(145%);
+  --lt-switch-off: rgba(255, 255, 255, 0.18);
 
   /* Map shadcn/ui semantic tokens directly to shared tokens */
   --background: var(--lt-bg-primary);

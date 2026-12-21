@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { IdCard } from "@/components/public/id-card";
 import { LinkCards, SocialIcons } from "@/components/public/link-list";
 import { MotionShell } from "@/components/public/motion-shell";
@@ -5,9 +6,15 @@ import { Reveal } from "@/components/public/reveal";
 import { VisitTracker } from "@/components/public/visit-tracker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getPublicLinks } from "@/features/links/queries";
+import { BASE_OPEN_GRAPH } from "@/lib/seo";
 import type { LinkRow } from "@/lib/types";
 
 export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: { ...BASE_OPEN_GRAPH, url: "/" },
+};
 
 function groupByCategory(links: LinkRow[]) {
   const groups = new Map<string, LinkRow[]>();

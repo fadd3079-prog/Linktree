@@ -58,8 +58,8 @@ export function DateRangeFilter({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2.5" role="group" aria-label="Date range">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--lt-radius-card-sm)] border border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)] p-1">
+      <div className="flex flex-wrap items-center justify-between gap-3" role="group" aria-label="Date range">
+        <div className="flex flex-wrap items-center gap-1 rounded-[var(--lt-radius-card-sm)] border border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)] p-1">
           {PRESETS.map((preset) => {
             const active = range === preset.key && !showCustom;
             return (
@@ -124,7 +124,7 @@ export function DateRangeFilter({
 
       {showCustom ? (
         <form onSubmit={applyCustom} className="app-surface-sm flex flex-wrap items-end gap-3 p-4">
-          <div className="space-y-1.5">
+          <div className="min-w-[140px] flex-1 space-y-1.5 sm:flex-none">
             <label htmlFor="range-from" className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
               From (WIB)
             </label>
@@ -133,10 +133,10 @@ export function DateRangeFilter({
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              className="h-11 w-40"
+              className="h-11 w-full sm:w-40"
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-[140px] flex-1 space-y-1.5 sm:flex-none">
             <label htmlFor="range-to" className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
               To (WIB)
             </label>
@@ -145,12 +145,12 @@ export function DateRangeFilter({
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              className="h-11 w-40"
+              className="h-11 w-full sm:w-40"
             />
           </div>
           <button
             type="submit"
-            className="app-btn-accent flex h-11 items-center justify-center px-5 text-[13px] font-semibold"
+            className="app-btn-accent flex h-11 w-full items-center justify-center px-5 text-[13px] font-semibold sm:w-auto"
           >
             Apply
           </button>

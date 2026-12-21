@@ -15,7 +15,7 @@ export function RefreshButton() {
   useEffect(() => {
     if (didTriggerRef.current && !pending) {
       didTriggerRef.current = false;
-      toast.success("Data reloaded");
+      toast.success("Data refreshed");
     }
   }, [pending]);
 
@@ -46,14 +46,14 @@ export function RefreshButton() {
         type="button"
         onClick={reload}
         disabled={pending}
-        aria-label="Reload data"
-        className="app-control inline-flex h-10 shrink-0 items-center gap-2 px-3.5 text-[13px] font-medium text-[var(--lt-text-primary)] disabled:opacity-60"
+        aria-label="Refresh data"
+        className="app-control inline-flex h-11 shrink-0 items-center gap-2 px-4 text-[13px] font-medium text-[var(--lt-text-primary)] disabled:opacity-60"
       >
         <RefreshCw
           className={cn("size-4 opacity-80", pending && "animate-spin motion-reduce:animate-none")}
           aria-hidden="true"
         />
-        <span>{pending ? "Reloading..." : "Reload"}</span>
+        <span>{pending ? "Refreshing..." : "Refresh"}</span>
       </button>
     </>
   );

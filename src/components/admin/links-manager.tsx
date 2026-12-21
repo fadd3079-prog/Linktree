@@ -34,7 +34,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { CategoryCombobox } from "@/components/admin/category-combobox";
 import {
   Dialog,
@@ -184,12 +183,14 @@ function LinkForm({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-6 pt-1">
-        <label className="flex min-h-[36px] items-center gap-2 text-[13px] font-medium">
-          <Switch checked={isOn} onCheckedChange={(v) => form.setValue("on", v)} /> Active
+      <div className="flex flex-wrap gap-6 pt-2">
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-[13px] font-medium select-none">
+          <span>Active</span>
+          <Switch checked={isOn} onCheckedChange={(v) => form.setValue("on", v)} />
         </label>
-        <label className="flex min-h-[36px] items-center gap-2 text-[13px] font-medium">
-          <Switch checked={isFeatured} onCheckedChange={(v) => form.setValue("featured", v)} /> Featured
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-[13px] font-medium select-none">
+          <span>Featured</span>
+          <Switch checked={isFeatured} onCheckedChange={(v) => form.setValue("featured", v)} />
         </label>
       </div>
 
@@ -244,7 +245,7 @@ function SortableRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "app-surface-sm flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center",
+        "app-surface-sm flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between",
         isDragging && "z-10 opacity-95 shadow-xl ring-2 ring-[var(--lt-focus)]/40",
       )}
     >
@@ -264,12 +265,12 @@ function SortableRow({
           <GripVertical className="size-4.5" aria-hidden="true" />
         </button>
 
-        <span className="grid size-10 shrink-0 place-items-center rounded-[var(--lt-radius-control)] border border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)]">
+        <span className="grid size-11 shrink-0 place-items-center rounded-[var(--lt-radius-control)] border border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)]">
           <Image src={link.icon || "/web.svg"} alt="" width={18} height={18} className="linktree-icon-adapt" />
         </span>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[11px] text-[var(--lt-text-secondary)] tabular-nums">
               #{index + 1}
             </span>
@@ -277,17 +278,17 @@ function SortableRow({
               {link.title}
             </span>
             {link.badge ? (
-              <span className="rounded-full bg-[var(--lt-featured-badge-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--lt-featured-badge-text)]">
+              <span className="rounded-full bg-[var(--lt-featured-badge-bg)] px-2.5 py-0.5 text-[10.5px] font-bold text-[var(--lt-featured-badge-text)]">
                 {link.badge}
               </span>
             ) : null}
             {link.featured ? (
-              <span className="rounded-full bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--lt-text-primary)]">
+              <span className="rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--lt-text-primary)]">
                 Featured
               </span>
             ) : null}
             {!link.on ? (
-              <span className="rounded-full border border-[var(--lt-border-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--lt-text-secondary)]">
+              <span className="rounded-full border border-[var(--lt-border-subtle)] px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--lt-text-secondary)]">
                 Hidden
               </span>
             ) : null}
@@ -298,38 +299,34 @@ function SortableRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-[var(--lt-border-subtle)] pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
-        <div className="flex items-center gap-4">
-          <label className="flex min-h-[40px] items-center gap-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
-            Active
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-[var(--lt-border-subtle)] pt-3 sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-[12.5px] font-medium text-[var(--lt-text-secondary)] select-none">
+            <span>Active</span>
             <Switch checked={link.on} onCheckedChange={(v) => void toggle("on", v)} />
           </label>
-          <label className="flex min-h-[40px] items-center gap-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
-            Featured
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-[12.5px] font-medium text-[var(--lt-text-secondary)] select-none">
+            <span>Featured</span>
             <Switch checked={link.featured} onCheckedChange={(v) => void toggle("featured", v)} />
           </label>
         </div>
-        <div className="flex items-center gap-1">
-          <Button
+        <div className="flex items-center gap-2 sm:border-l sm:border-[var(--lt-border-subtle)] sm:pl-6">
+          <button
             type="button"
-            variant="ghost"
-            size="icon"
-            className="size-11 rounded-[var(--lt-radius-control)]"
+            className="app-control flex size-11 items-center justify-center text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]"
             aria-label={`Edit ${link.title}`}
             onClick={() => onEdit(link)}
           >
             <Pencil className="size-4" aria-hidden="true" />
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
-            variant="ghost"
-            size="icon"
-            className="size-11 rounded-[var(--lt-radius-control)] text-destructive hover:text-destructive"
+            className="app-control flex size-11 items-center justify-center text-destructive hover:border-destructive/40 hover:text-destructive"
             aria-label={`Delete ${link.title}`}
             onClick={() => onDelete(link)}
           >
             <Trash2 className="size-4" aria-hidden="true" />
-          </Button>
+          </button>
         </div>
       </div>
     </div>
@@ -414,9 +411,9 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:min-w-0 sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:min-w-[200px] sm:max-w-xs sm:flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--lt-text-secondary)]"
               aria-hidden="true"
@@ -425,13 +422,13 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search links..."
-              className="h-11 pl-9"
+              className="pl-9"
               aria-label="Search links"
             />
           </div>
           <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v ?? "all")}>
             <SelectTrigger
-              className="h-11 w-full sm:w-56"
+              className="w-full sm:w-56"
               aria-label="Category filter"
             >
               <SelectValue>
@@ -452,7 +449,7 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="app-btn-accent flex h-11 items-center gap-1.5 px-4 text-[13.5px] font-semibold"
+          className="app-btn-accent inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 px-4 text-[13.5px] font-semibold sm:w-auto"
         >
           <Plus className="size-4" aria-hidden="true" /> Add Link
         </button>
@@ -478,7 +475,7 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
             items={visibleLinks.map((l) => l._id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="space-y-2">
+            <div className="space-y-3">
               {visibleLinks.map((link) => {
                 const realIndex = links.findIndex((l) => l._id === link._id);
                 return (

@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { DateRangeFilter } from "@/components/admin/date-range-filter";
-import { RefreshButton } from "@/components/admin/refresh-button";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { SectionSpinner } from "@/components/admin/section-spinner";
 import {
   Table,
@@ -130,20 +130,17 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
-              Overview
-            </h1>
-            {typeof stats.botCount === "number" && !includeBots && stats.botCount > 0 ? (
-              <span className="rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
+      <div className="space-y-4">
+        <AdminPageHeader
+          title="Overview"
+          badge={
+            typeof stats.botCount === "number" && !includeBots && stats.botCount > 0 ? (
+              <span className="rounded-full bg-[var(--lt-badge-bg)] px-3 py-1 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
                 {formatNumber(stats.botCount)} bots filtered
               </span>
-            ) : null}
-          </div>
-          <RefreshButton />
-        </div>
+            ) : null
+          }
+        />
         <DateRangeFilter
           range={range}
           includeBots={includeBots}

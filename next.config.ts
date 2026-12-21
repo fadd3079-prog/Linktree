@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/:file(.*\\.(?:png|webp|avif|svg|ico))",
+        source: "/:file(.*\\.(?:png|webp|avif|jpg|svg|ico))",
         headers: [
           {
             key: "Cache-Control",

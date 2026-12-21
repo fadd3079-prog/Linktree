@@ -1,6 +1,6 @@
 import loadDynamic from "next/dynamic";
 import { Activity, Eye, MousePointerClick, Percent } from "lucide-react";
-import { RefreshButton } from "@/components/admin/refresh-button";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { SectionSpinner } from "@/components/admin/section-spinner";
 import type { VisitorEvent } from "@/components/admin/visitors-table";
 import { formatNumber, formatPercent } from "@/lib/analytics/utils";
@@ -45,12 +45,7 @@ export default async function VisitorsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
-          Visitor Activity
-        </h1>
-        <RefreshButton />
-      </div>
+      <AdminPageHeader title="Visitor Activity" />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (

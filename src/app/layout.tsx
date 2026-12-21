@@ -4,6 +4,7 @@ import { AppToaster } from "@/components/app-toaster";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { siteUrl } from "@/lib/env";
+import { BASE_OPEN_GRAPH, OG_ID_CARD, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import "./globals.css";
 
 const inter = Inter({
@@ -15,22 +16,15 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: "Mufaddhol - Fadd Graphics",
-  description: "Design, creative media, and tech portfolio by Mufaddhol (Fadd Graphics).",
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
   icons: { icon: "/favicon.svg" },
-  openGraph: {
-    title: "Mufaddhol - Fadd Graphics",
-    description: "Design, creative media, and tech portfolio by Mufaddhol (Fadd Graphics).",
-    images: ["/preview.png"],
-    locale: "id_ID",
-    type: "website",
-    siteName: "Fadd Graphics",
-  },
+  openGraph: BASE_OPEN_GRAPH,
   twitter: {
     card: "summary_large_image",
-    title: "Mufaddhol - Fadd Graphics",
-    description: "Design, creative media, and tech portfolio by Mufaddhol (Fadd Graphics).",
-    images: ["/preview.png"],
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_ID_CARD],
   },
 };
 

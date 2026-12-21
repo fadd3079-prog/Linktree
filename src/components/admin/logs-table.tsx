@@ -167,8 +167,8 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:min-w-[200px] sm:max-w-sm sm:flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--lt-text-secondary)]"
             aria-hidden="true"
@@ -177,14 +177,14 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
             value={globalFilter}
             onChange={(event) => setGlobalFilter(event.target.value)}
             placeholder="Search link, IP, browser, OS..."
-            className="h-11 pl-9"
+            className="pl-9"
             aria-label="Search logs"
           />
         </div>
 
         <Select value={kind} onValueChange={(value) => setKind((value ?? "all") as typeof kind)}>
           <SelectTrigger
-            className="h-11 w-32"
+            className="min-w-[116px] flex-1 sm:w-32 sm:flex-none"
             aria-label="Traffic type"
           >
             <SelectValue>
@@ -200,7 +200,7 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
 
         <button
           type="button"
-          className="app-control inline-flex h-11 items-center gap-2 px-4 text-[13px] font-medium text-[var(--lt-text-primary)] disabled:opacity-50"
+          className="app-control inline-flex h-11 items-center justify-center gap-2 px-4 text-[13px] font-medium text-[var(--lt-text-primary)] disabled:opacity-50"
           disabled={filteredCount === 0}
           onClick={() => exportCsv(table.getFilteredRowModel().rows.map((row) => row.original))}
         >
