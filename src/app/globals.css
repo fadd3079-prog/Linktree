@@ -74,13 +74,23 @@
   --lt-img-filter: invert(0);
   --lt-focus: #0284c7;
 
+  /* Brand mesh/aurora gradient tokens (Light) */
+  --lt-mesh-1: rgba(56, 189, 248, 0.24);
+  --lt-mesh-2: rgba(99, 102, 241, 0.20);
+  --lt-mesh-3: rgba(244, 114, 182, 0.18);
+  --lt-mesh-4: rgba(251, 191, 36, 0.13);
+  --lt-mesh-5: rgba(45, 212, 191, 0.12);
+  --lt-mesh-opacity-home: 1;
+  --lt-mesh-opacity-login: 0.78;
+  --lt-mesh-opacity-admin: 0.52;
+
   /* Shared glass surface, border, blur & shadow tokens (Light) */
-  --lt-surface-card: rgba(255, 255, 255, 0.64);
-  --lt-surface-card-hover: rgba(255, 255, 255, 0.80);
-  --lt-surface-chrome: rgba(255, 255, 255, 0.68);
-  --lt-surface-control: rgba(255, 255, 255, 0.58);
-  --lt-surface-control-hover: rgba(255, 255, 255, 0.84);
-  --lt-surface-popover: rgba(255, 255, 255, 0.90);
+  --lt-surface-card: rgba(255, 255, 255, 0.76);
+  --lt-surface-card-hover: rgba(255, 255, 255, 0.88);
+  --lt-surface-chrome: rgba(255, 255, 255, 0.78);
+  --lt-surface-control: rgba(255, 255, 255, 0.68);
+  --lt-surface-control-hover: rgba(255, 255, 255, 0.90);
+  --lt-surface-popover: rgba(255, 255, 255, 0.94);
   --lt-border-subtle: rgba(15, 23, 42, 0.075);
   --lt-border-hover: rgba(15, 23, 42, 0.14);
   --lt-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -14px rgba(15, 23, 42, 0.08);
@@ -156,13 +166,23 @@
   --lt-img-filter: invert(1);
   --lt-focus: #38bdf8;
 
+  /* Brand mesh/aurora gradient tokens (Dark) */
+  --lt-mesh-1: rgba(56, 189, 248, 0.20);
+  --lt-mesh-2: rgba(99, 102, 241, 0.20);
+  --lt-mesh-3: rgba(236, 72, 153, 0.14);
+  --lt-mesh-4: rgba(245, 158, 11, 0.09);
+  --lt-mesh-5: rgba(20, 184, 166, 0.10);
+  --lt-mesh-opacity-home: 1;
+  --lt-mesh-opacity-login: 0.76;
+  --lt-mesh-opacity-admin: 0.44;
+
   /* Shared glass surface, border, blur & shadow tokens (Dark) */
-  --lt-surface-card: rgba(255, 255, 255, 0.042);
-  --lt-surface-card-hover: rgba(255, 255, 255, 0.072);
-  --lt-surface-chrome: rgba(8, 10, 14, 0.56);
-  --lt-surface-control: rgba(255, 255, 255, 0.045);
-  --lt-surface-control-hover: rgba(255, 255, 255, 0.085);
-  --lt-surface-popover: rgba(14, 16, 22, 0.86);
+  --lt-surface-card: rgba(14, 17, 24, 0.68);
+  --lt-surface-card-hover: rgba(22, 26, 36, 0.78);
+  --lt-surface-chrome: rgba(8, 10, 14, 0.72);
+  --lt-surface-control: rgba(255, 255, 255, 0.055);
+  --lt-surface-control-hover: rgba(255, 255, 255, 0.10);
+  --lt-surface-popover: rgba(14, 16, 22, 0.92);
   --lt-border-subtle: rgba(255, 255, 255, 0.085);
   --lt-border-hover: rgba(255, 255, 255, 0.16);
   --lt-shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -20px rgba(0, 0, 0, 0.72);
@@ -238,24 +258,41 @@
   }
 }
 
-/* Shared ambient canvas matching homepage */
+/* Shared full-viewport CSS mesh/aurora gradient canvas (zero image, infinite resolution) */
 .linktree-canvas {
+  position: relative;
+  isolation: isolate;
   overflow-x: clip;
   min-height: 100vh;
   background-color: var(--lt-bg-primary);
-  background-image: url("/bg.png");
-  background-repeat: no-repeat;
-  background-size: 100%;
-  background-position: -50vh 10%;
-  background-attachment: fixed;
   color: var(--lt-text-primary);
 }
 
-@media screen and (max-width: 768px) {
-  .linktree-canvas {
-    background-size: 250%;
-    background-position: -50vh 30vh;
-  }
+.linktree-canvas::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--lt-mesh-opacity-home);
+  background-image:
+    radial-gradient(62% 58% at 14% 16%, var(--lt-mesh-1) 0%, transparent 68%),
+    radial-gradient(56% 54% at 86% 18%, var(--lt-mesh-2) 0%, transparent 70%),
+    radial-gradient(52% 48% at 24% 68%, var(--lt-mesh-3) 0%, transparent 72%),
+    radial-gradient(46% 42% at 72% 44%, var(--lt-mesh-4) 0%, transparent 72%),
+    radial-gradient(58% 52% at 80% 88%, var(--lt-mesh-5) 0%, transparent 70%);
+  background-repeat: no-repeat;
+  transform: translateZ(0);
+}
+
+/* Calmer intensity for login */
+.login-canvas::before {
+  opacity: var(--lt-mesh-opacity-login);
+}
+
+/* Quietest intensity for admin dashboard so cards, charts, and tables stay razor-sharp */
+.admin-canvas::before {
+  opacity: var(--lt-mesh-opacity-admin);
 }
 
 .linktree-name-gradient {

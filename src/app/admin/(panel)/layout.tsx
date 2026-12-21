@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
   return (
-    <div className="linktree-canvas flex min-h-screen">
+    <div className="linktree-canvas admin-canvas flex min-h-screen">
       <aside className="app-chrome sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r p-4 md:flex">
         <div className="flex items-center gap-3 px-2 py-2">
           <HexAvatar size={42} clipId="sidebar-hex-avatar" priority />

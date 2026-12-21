@@ -14,7 +14,7 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="linktree-canvas relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
+    <main className="linktree-canvas login-canvas relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="absolute top-5 right-5">
         <ThemeToggle size={34} />
       </div>
