@@ -38,7 +38,7 @@ const ITERATIONS = 10;
 const GRAVITY = 4200;
 const DAMPING = 0.99;
 const DRAG_DAMPING = 0.94;
-const MAX_STRETCH = 0.14;
+const MAX_STRETCH = 0.2;
 const MAX_SWING = (65 * Math.PI) / 180;
 
 const STRAP_TEXT = "FADD GRAPHICS  •  ".repeat(6);
@@ -149,6 +149,7 @@ export function IdCard() {
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       card.style.cursor = "default";
+      card.style.touchAction = "auto";
       return;
     }
 
@@ -181,6 +182,13 @@ export function IdCard() {
     ];
 
     let stretch = 0;
+    let press: {
+      id: number;
+      pointerType: string;
+      startX: number;
+      startY: number;
+      active: boolean;
+    } | null = null;
     let drag: {
       id: number;
       u: number;
@@ -427,19 +435,50 @@ export function IdCard() {
 
     function onPointerDown(event: PointerEvent) {
       if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (press || drag) return;
       if (event.pointerType === "mouse") event.preventDefault();
       card.setPointerCapture(event.pointerId);
       const point = toLocal(event);
-      const { u, v } = cardCoords(point);
-      drag = { id: event.pointerId, u, v, startX: point.x, startY: point.y, grabX: point.x, grabY: point.y, tx: point.x, ty: point.y };
+      press = {
+        id: event.pointerId,
+        pointerType: event.pointerType,
+        startX: point.x,
+        startY: point.y,
+        active: false,
+      };
       trackHover(point);
-      card.style.cursor = "grabbing";
-      container.style.zIndex = "40";
-      wake();
     }
 
     function onPointerMove(event: PointerEvent) {
       const point = toLocal(event);
+
+      if (press && press.id === event.pointerId && !press.active) {
+        const dx0 = point.x - press.startX;
+        const dy0 = point.y - press.startY;
+        const slop = press.pointerType === "mouse" ? 2 : 5;
+        if (Math.hypot(dx0, dy0) < slop) return;
+
+        // Re-anchor to current pointer point so crossing the tap threshold never jumps.
+        press.active = true;
+        const { u, v } = cardCoords(point);
+        drag = {
+          id: event.pointerId,
+          u,
+          v,
+          startX: point.x,
+          startY: point.y,
+          grabX: point.x,
+          grabY: point.y,
+          tx: point.x,
+          ty: point.y,
+        };
+        card.style.cursor = "grabbing";
+        container.style.zIndex = "40";
+        trackHover(point);
+        wake();
+        return;
+      }
+
       if (drag && drag.id === event.pointerId) {
         const dx = point.x - drag.startX;
         const dy = point.y - drag.startY;
@@ -456,13 +495,20 @@ export function IdCard() {
     }
 
     function onPointerUp(event: PointerEvent) {
-      if (!drag || drag.id !== event.pointerId) return;
+      if (press && press.id === event.pointerId) press = null;
       if (card.hasPointerCapture(event.pointerId)) card.releasePointerCapture(event.pointerId);
+      if (!drag || drag.id !== event.pointerId) return;
       drag = null;
       card.style.cursor = "";
       container.style.zIndex = "";
       if (event.pointerType !== "mouse") hover.active = false;
       wake();
+    }
+
+    function onTouchMove(event: TouchEvent) {
+      if ((press || drag) && event.touches.length === 1) {
+        event.preventDefault();
+      }
     }
 
     function onPointerEnter(event: PointerEvent) {
@@ -493,8 +539,10 @@ export function IdCard() {
     card.addEventListener("pointermove", onPointerMove);
     card.addEventListener("pointerup", onPointerUp);
     card.addEventListener("pointercancel", onPointerUp);
+    card.addEventListener("lostpointercapture", onPointerUp);
     card.addEventListener("pointerenter", onPointerEnter);
     card.addEventListener("pointerleave", onPointerLeave);
+    card.addEventListener("touchmove", onTouchMove, { passive: false });
 
     // Arrival: the card has just been hung, so it settles with a short swing.
     body.px = body.x - 2.2;
@@ -507,25 +555,27 @@ export function IdCard() {
       card.removeEventListener("pointermove", onPointerMove);
       card.removeEventListener("pointerup", onPointerUp);
       card.removeEventListener("pointercancel", onPointerUp);
+      card.removeEventListener("lostpointercapture", onPointerUp);
       card.removeEventListener("pointerenter", onPointerEnter);
       card.removeEventListener("pointerleave", onPointerLeave);
+      card.removeEventListener("touchmove", onTouchMove);
     };
   }, []);
 
   return (
-    <div ref={containerRef} className="relative z-20 w-full max-w-[480px] select-none">
+    <div ref={containerRef} className="pointer-events-none relative z-20 w-full max-w-[480px] select-none">
       <div aria-hidden="true" style={{ height: CARD_TOP }} />
 
       <div
         ref={rigRef}
-        className="relative w-full will-change-transform"
+        className="pointer-events-none relative w-full will-change-transform"
         style={{ transformOrigin: `50% -${CLIP_DROP}px` }}
       >
         <div style={{ perspective: 1050 }}>
           <div
             ref={cardRef}
             style={{ ...CARD_RADIUS_STYLE, transformOrigin: "50% 0%" }}
-            className="idc-card relative aspect-[1280/816] w-full cursor-grab touch-pan-y will-change-transform"
+            className="idc-card pointer-events-auto relative aspect-[1280/816] w-full cursor-grab touch-none will-change-transform"
           >
             <div style={CARD_RADIUS_STYLE} className="relative h-full w-full overflow-hidden">
               <Image
