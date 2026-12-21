@@ -37,7 +37,7 @@ export default async function HomePage() {
     groupsWithDelay.push({
       category,
       items,
-      baseDelay: Math.min(0.16 + offset * 0.035, 0.5),
+      baseDelay: Math.min(0.11 + offset * 0.025, 0.3),
     });
     offset += items.length;
   }
@@ -99,7 +99,7 @@ export default async function HomePage() {
                 </div>
               </Reveal>
 
-              <Reveal delay={0.08}>
+              <Reveal delay={0.05}>
                 <div className="mx-auto mt-1 flex max-w-[460px] flex-col items-center">
                   <p className="px-2 text-[14px] leading-[20px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:px-4 md:text-[16px] md:leading-[24px]">
                     Design, Creative Media &amp; Tech
@@ -129,7 +129,7 @@ export default async function HomePage() {
                   <SocialIcons links={social} />
                   {groupsWithDelay.map(({ category, items, baseDelay }) => (
                     <div key={category} className="flex w-full flex-col pt-1 pb-2">
-                      <Reveal delay={Math.max(baseDelay - 0.02, 0.12)}>
+                      <Reveal delay={Math.max(baseDelay - 0.02, 0.08)}>
                         <h2 className="mx-2 mt-2.5 mb-[5px] text-left text-[12px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:mx-2.5 md:mt-3 md:mb-1.5 md:text-[13px]">
                           {category}
                         </h2>

@@ -63,9 +63,9 @@ export function SocialIcons({ links }: { links: LinkRow[] }) {
       {links.map((link, index) => (
         <m.a
           key={link._id}
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, delay: 0.1 + index * 0.04, ease: EASE }}
+          transition={{ duration: 0.28, delay: 0.07 + index * 0.03, ease: EASE }}
           whileTap={{ scale: 0.95 }}
           href={link.url}
           target={link.url.startsWith("mailto:") || link.url.startsWith("tel:") ? undefined : "_blank"}
@@ -88,7 +88,7 @@ export function SocialIcons({ links }: { links: LinkRow[] }) {
   );
 }
 
-export function LinkCards({ links, baseDelay = 0.16 }: { links: LinkRow[]; baseDelay?: number }) {
+export function LinkCards({ links, baseDelay = 0.11 }: { links: LinkRow[]; baseDelay?: number }) {
   return (
     <div className="flex flex-col">
       {links.map((link, index) => {
@@ -97,11 +97,11 @@ export function LinkCards({ links, baseDelay = 0.16 }: { links: LinkRow[]; baseD
         return (
           <m.a
             key={link._id}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
-              duration: 0.36,
-              delay: Math.min(baseDelay + index * 0.04, 0.56),
+              duration: 0.3,
+              delay: Math.min(baseDelay + index * 0.028, 0.34),
               ease: EASE,
             }}
             whileTap={{ scale: 0.988 }}

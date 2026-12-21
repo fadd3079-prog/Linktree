@@ -17,9 +17,9 @@ export function Reveal({
 }) {
   return (
     <m.div
-      initial={immediate ? { y: 6, scale: 0.985 } : { opacity: 0, y: 10 }}
+      initial={immediate ? { y: 4, scale: 0.99 } : { opacity: 0, y: 6 }}
       animate={immediate ? { y: 0, scale: 1 } : { opacity: 1, y: 0 }}
-      transition={{ duration: immediate ? 0.32 : 0.38, delay, ease: EASE }}
+      transition={{ duration: immediate ? 0.28 : 0.32, delay, ease: EASE }}
     >
       {children}
     </m.div>
