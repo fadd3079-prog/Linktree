@@ -12,7 +12,6 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { ArrowUpDown, Download, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -81,9 +80,9 @@ const columns: ColumnDef<ClickLog>[] = [
     cell: ({ row }) => (
       <span
         className={cn(
-          "inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-semibold",
+          "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
           row.original.is_bot
-            ? "bg-destructive/15 text-destructive"
+            ? "bg-destructive/12 text-destructive"
             : "bg-[var(--lt-badge-bg)] text-[var(--lt-text-primary)]",
         )}
       >
@@ -178,14 +177,14 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
             value={globalFilter}
             onChange={(event) => setGlobalFilter(event.target.value)}
             placeholder="Search link, IP, browser, OS..."
-            className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] pl-9"
+            className="h-11 pl-9"
             aria-label="Search logs"
           />
         </div>
 
         <Select value={kind} onValueChange={(value) => setKind((value ?? "all") as typeof kind)}>
           <SelectTrigger
-            className="h-11 w-32 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)]"
+            className="h-11 w-32"
             aria-label="Traffic type"
           >
             <SelectValue>
@@ -199,15 +198,14 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
           </SelectContent>
         </Select>
 
-        <Button
+        <button
           type="button"
-          variant="outline"
-          className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] px-4 text-[13px] font-medium hover:bg-[var(--lt-card-hover)]"
+          className="app-control inline-flex h-11 items-center gap-2 px-4 text-[13px] font-medium text-[var(--lt-text-primary)] disabled:opacity-50"
           disabled={filteredCount === 0}
           onClick={() => exportCsv(table.getFilteredRowModel().rows.map((row) => row.original))}
         >
-          <Download className="size-4" aria-hidden="true" /> Export CSV
-        </Button>
+          <Download className="size-4 opacity-75" aria-hidden="true" /> Export CSV
+        </button>
 
         <span className="ml-auto text-[12px] text-[var(--lt-text-secondary)] tabular-nums">
           {filteredCount} rows
@@ -218,7 +216,7 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
-              <TableRow key={group.id} className="border-[var(--lt-card-border)] hover:bg-transparent">
+              <TableRow key={group.id} className="border-[var(--lt-border-subtle)] hover:bg-transparent">
                 {group.headers.map((header) => (
                   <TableHead
                     key={header.id}
@@ -241,7 +239,7 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
             {table.getRowModel().rows.map((row) => (
               <TableRow
                 key={row.id}
-                className="border-[var(--lt-card-border)] hover:bg-[var(--lt-card-hover)]"
+                className="border-[var(--lt-border-subtle)] hover:bg-[var(--lt-surface-card-hover)]"
               >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id} className="whitespace-nowrap">
@@ -269,24 +267,22 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
           Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount() || 1}
         </span>
         <div className="flex gap-2">
-          <Button
+          <button
             type="button"
-            variant="outline"
-            className="h-10 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] px-3.5 text-[13px]"
+            className="app-control inline-flex h-11 items-center px-4 text-[13px] font-medium text-[var(--lt-text-primary)] disabled:opacity-45"
             disabled={!table.getCanPreviousPage()}
             onClick={() => table.previousPage()}
           >
             Previous
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
-            variant="outline"
-            className="h-10 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] px-3.5 text-[13px]"
+            className="app-control inline-flex h-11 items-center px-4 text-[13px] font-medium text-[var(--lt-text-primary)] disabled:opacity-45"
             disabled={!table.getCanNextPage()}
             onClick={() => table.nextPage()}
           >
             Next
-          </Button>
+          </button>
         </div>
       </div>
     </div>

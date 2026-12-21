@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { LinkCards, SocialIcons } from "@/components/public/link-list";
+import { VisitTracker } from "@/components/public/visit-tracker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getPublicLinks } from "@/features/links/queries";
 import type { LinkRow } from "@/lib/types";
@@ -32,6 +33,7 @@ export default async function HomePage() {
 
   return (
     <main className="linktree-canvas flex justify-center">
+      <VisitTracker />
       {/* Hidden SVG clipPath matching Clone-Linktree's signature squircle/hex avatar */}
       <svg width={0} height={0} className="absolute" aria-hidden="true">
         <defs>

@@ -12,7 +12,7 @@ export async function getPublicLinks(): Promise<LinkRow[]> {
     .select(COLUMNS)
     .eq("on", true)
     .order("order", { ascending: true });
-  if (error) throw new Error(`Gagal memuat tautan: ${error.message}`);
+  if (error) throw new Error(`Could not load links: ${error.message}`);
   return (data ?? []) as LinkRow[];
 }
 
@@ -22,6 +22,6 @@ export async function getAllLinks(): Promise<LinkRow[]> {
     .from("links")
     .select(COLUMNS)
     .order("order", { ascending: true });
-  if (error) throw new Error(`Gagal memuat tautan: ${error.message}`);
+  if (error) throw new Error(`Could not load links: ${error.message}`);
   return (data ?? []) as LinkRow[];
 }

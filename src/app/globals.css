@@ -40,12 +40,12 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --radius-sm: 6px;
-  --radius-md: 8px;
+  --radius-md: 10px;
   --radius-lg: 12px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
-  --radius-3xl: 20px;
-  --radius-4xl: 24px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-4xl: 9999px;
 }
 
 :root {
@@ -57,7 +57,6 @@
   --lt-card-border-hover: rgba(0, 0, 0, 0.16);
   --lt-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   --lt-card-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.05);
-  --lt-surface-elevated: rgba(255, 255, 255, 0.92);
   --lt-featured-bg: #09090b;
   --lt-featured-bg-hover: #18181b;
   --lt-featured-border: #09090b;
@@ -66,36 +65,54 @@
   --lt-featured-subtext: rgba(255, 255, 255, 0.82);
   --lt-featured-badge-bg: #2563eb;
   --lt-featured-badge-text: #ffffff;
-  --lt-badge-bg: rgba(0, 0, 0, 0.04);
+  --lt-badge-bg: rgba(15, 23, 42, 0.055);
   --lt-text-primary: #1d1d1f;
-  --lt-text-secondary: rgba(0, 0, 0, 0.58);
+  --lt-text-secondary: rgba(15, 23, 42, 0.62);
   --lt-text-tertiary: #6e6e73;
   --lt-name-gradient: linear-gradient(135deg, #0284c7 0%, #4f46e5 50%, #db2777 100%);
   --lt-avatar-shadow: rgba(0, 0, 0, 0.08);
   --lt-img-filter: invert(0);
-  --lt-radius-card: 12px;
-  --lt-radius-control: 8px;
-  --lt-radius-badge: 6px;
   --lt-focus: #0284c7;
 
-  /* Map shadcn/ui semantic tokens directly to homepage tokens */
+  /* Shared glass surface, border, blur & shadow tokens (Light) */
+  --lt-surface-card: rgba(255, 255, 255, 0.64);
+  --lt-surface-card-hover: rgba(255, 255, 255, 0.80);
+  --lt-surface-chrome: rgba(255, 255, 255, 0.68);
+  --lt-surface-control: rgba(255, 255, 255, 0.58);
+  --lt-surface-control-hover: rgba(255, 255, 255, 0.84);
+  --lt-surface-popover: rgba(255, 255, 255, 0.90);
+  --lt-border-subtle: rgba(15, 23, 42, 0.075);
+  --lt-border-hover: rgba(15, 23, 42, 0.14);
+  --lt-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -14px rgba(15, 23, 42, 0.08);
+  --lt-shadow-soft-hover: 0 2px 6px rgba(15, 23, 42, 0.045), 0 12px 28px -14px rgba(15, 23, 42, 0.12);
+  --lt-shadow-popover: 0 4px 14px rgba(15, 23, 42, 0.06), 0 20px 44px -16px rgba(15, 23, 42, 0.16);
+  --lt-blur-surface: blur(18px) saturate(140%);
+  --lt-blur-popover: blur(22px) saturate(150%);
+
+  /* Consistent radius token scale */
+  --lt-radius-surface: 16px;
+  --lt-radius-card-sm: 12px;
+  --lt-radius-control: 10px;
+  --lt-radius-pill: 9999px;
+
+  /* Map shadcn/ui semantic tokens directly to shared tokens */
   --background: var(--lt-bg-primary);
   --foreground: var(--lt-text-primary);
-  --card: var(--lt-card);
+  --card: var(--lt-surface-card);
   --card-foreground: var(--lt-text-primary);
-  --popover: #ffffff;
+  --popover: var(--lt-surface-popover);
   --popover-foreground: var(--lt-text-primary);
   --primary: var(--lt-featured-bg);
   --primary-foreground: var(--lt-featured-text);
-  --secondary: rgba(0, 0, 0, 0.04);
+  --secondary: rgba(15, 23, 42, 0.045);
   --secondary-foreground: var(--lt-text-primary);
-  --muted: rgba(0, 0, 0, 0.04);
+  --muted: rgba(15, 23, 42, 0.04);
   --muted-foreground: var(--lt-text-secondary);
-  --accent: rgba(0, 0, 0, 0.05);
+  --accent: rgba(15, 23, 42, 0.055);
   --accent-foreground: var(--lt-text-primary);
   --destructive: #dc2626;
-  --border: var(--lt-card-border);
-  --input: rgba(0, 0, 0, 0.14);
+  --border: var(--lt-border-subtle);
+  --input: var(--lt-border-subtle);
   --ring: var(--lt-focus);
   --chart-1: #0284c7;
   --chart-2: #4f46e5;
@@ -103,13 +120,13 @@
   --chart-4: #059669;
   --chart-5: #d97706;
   --radius: 0.75rem;
-  --sidebar: var(--lt-surface-elevated);
+  --sidebar: var(--lt-surface-chrome);
   --sidebar-foreground: var(--lt-text-primary);
   --sidebar-primary: var(--lt-featured-bg);
   --sidebar-primary-foreground: var(--lt-featured-text);
-  --sidebar-accent: rgba(0, 0, 0, 0.05);
+  --sidebar-accent: rgba(15, 23, 42, 0.05);
   --sidebar-accent-foreground: var(--lt-text-primary);
-  --sidebar-border: var(--lt-card-border);
+  --sidebar-border: var(--lt-border-subtle);
   --sidebar-ring: var(--lt-focus);
 }
 
@@ -122,7 +139,6 @@
   --lt-card-border-hover: rgba(255, 255, 255, 0.16);
   --lt-card-shadow: none;
   --lt-card-shadow-hover: none;
-  --lt-surface-elevated: rgba(10, 12, 18, 0.84);
   --lt-featured-bg: linear-gradient(135deg, #1e3a8a 0%, #1e1b4b 100%);
   --lt-featured-bg-hover: linear-gradient(135deg, #2563eb 0%, #312e81 100%);
   --lt-featured-border: #3b82f6;
@@ -131,7 +147,7 @@
   --lt-featured-subtext: rgba(255, 255, 255, 0.88);
   --lt-featured-badge-bg: #3b82f6;
   --lt-featured-badge-text: #ffffff;
-  --lt-badge-bg: rgba(255, 255, 255, 0.06);
+  --lt-badge-bg: rgba(255, 255, 255, 0.075);
   --lt-text-primary: #f5f5f7;
   --lt-text-secondary: rgba(255, 255, 255, 0.62);
   --lt-text-tertiary: #8e8e93;
@@ -140,12 +156,27 @@
   --lt-img-filter: invert(1);
   --lt-focus: #38bdf8;
 
-  /* Map shadcn/ui semantic tokens directly to homepage tokens */
+  /* Shared glass surface, border, blur & shadow tokens (Dark) */
+  --lt-surface-card: rgba(255, 255, 255, 0.042);
+  --lt-surface-card-hover: rgba(255, 255, 255, 0.072);
+  --lt-surface-chrome: rgba(8, 10, 14, 0.56);
+  --lt-surface-control: rgba(255, 255, 255, 0.045);
+  --lt-surface-control-hover: rgba(255, 255, 255, 0.085);
+  --lt-surface-popover: rgba(14, 16, 22, 0.86);
+  --lt-border-subtle: rgba(255, 255, 255, 0.085);
+  --lt-border-hover: rgba(255, 255, 255, 0.16);
+  --lt-shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 34px -20px rgba(0, 0, 0, 0.72);
+  --lt-shadow-soft-hover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 38px -20px rgba(0, 0, 0, 0.8);
+  --lt-shadow-popover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 22px 54px -18px rgba(0, 0, 0, 0.85);
+  --lt-blur-surface: blur(18px) saturate(135%);
+  --lt-blur-popover: blur(22px) saturate(145%);
+
+  /* Map shadcn/ui semantic tokens directly to shared tokens */
   --background: var(--lt-bg-primary);
   --foreground: var(--lt-text-primary);
-  --card: #0c0e14;
+  --card: var(--lt-surface-card);
   --card-foreground: var(--lt-text-primary);
-  --popover: #0c0e14;
+  --popover: var(--lt-surface-popover);
   --popover-foreground: var(--lt-text-primary);
   --primary: #3b82f6;
   --primary-foreground: #ffffff;
@@ -153,24 +184,24 @@
   --secondary-foreground: var(--lt-text-primary);
   --muted: rgba(255, 255, 255, 0.06);
   --muted-foreground: var(--lt-text-secondary);
-  --accent: rgba(255, 255, 255, 0.09);
+  --accent: rgba(255, 255, 255, 0.085);
   --accent-foreground: var(--lt-text-primary);
   --destructive: #f87171;
-  --border: var(--lt-card-border);
-  --input: rgba(255, 255, 255, 0.14);
+  --border: var(--lt-border-subtle);
+  --input: var(--lt-border-subtle);
   --ring: var(--lt-focus);
   --chart-1: #38bdf8;
   --chart-2: #818cf8;
   --chart-3: #f472b6;
   --chart-4: #34d399;
   --chart-5: #fbbf24;
-  --sidebar: var(--lt-surface-elevated);
+  --sidebar: var(--lt-surface-chrome);
   --sidebar-foreground: var(--lt-text-primary);
   --sidebar-primary: #3b82f6;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: rgba(255, 255, 255, 0.07);
   --sidebar-accent-foreground: var(--lt-text-primary);
-  --sidebar-border: var(--lt-card-border);
+  --sidebar-border: var(--lt-border-subtle);
   --sidebar-ring: var(--lt-focus);
 }
 
@@ -205,6 +236,7 @@
 
 /* Shared ambient canvas matching homepage */
 .linktree-canvas {
+  overflow-x: clip;
   min-height: 100vh;
   background-color: var(--lt-bg-primary);
   background-image: url("/bg.png");
@@ -293,13 +325,62 @@
   filter: var(--lt-img-filter);
 }
 
-/* Shared surface panel for login & admin dashboard matching homepage cards */
+/* Shared translucent glass panels for login & admin dashboard */
 .app-surface {
-  background: var(--lt-surface-elevated);
-  border: 1px solid var(--lt-card-border);
-  border-radius: var(--lt-radius-card);
-  box-shadow: var(--lt-card-shadow);
-  backdrop-filter: blur(12px);
+  background: var(--lt-surface-card);
+  border: 1px solid var(--lt-border-subtle);
+  border-radius: var(--lt-radius-surface);
+  box-shadow: var(--lt-shadow-soft);
+  backdrop-filter: var(--lt-blur-surface);
+  -webkit-backdrop-filter: var(--lt-blur-surface);
+}
+
+.app-surface-sm {
+  background: var(--lt-surface-card);
+  border: 1px solid var(--lt-border-subtle);
+  border-radius: var(--lt-radius-card-sm);
+  box-shadow: var(--lt-shadow-soft);
+  backdrop-filter: var(--lt-blur-surface);
+  -webkit-backdrop-filter: var(--lt-blur-surface);
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.app-surface-sm:hover {
+  background: var(--lt-surface-card-hover);
+  border-color: var(--lt-border-hover);
+  box-shadow: var(--lt-shadow-soft-hover);
+}
+
+.app-chrome {
+  background: var(--lt-surface-chrome);
+  border-color: var(--lt-border-subtle);
+  backdrop-filter: var(--lt-blur-surface);
+  -webkit-backdrop-filter: var(--lt-blur-surface);
+}
+
+.app-popover {
+  background: var(--lt-surface-popover);
+  border: 1px solid var(--lt-border-subtle);
+  box-shadow: var(--lt-shadow-popover);
+  backdrop-filter: var(--lt-blur-popover);
+  -webkit-backdrop-filter: var(--lt-blur-popover);
+}
+
+.app-control {
+  background: var(--lt-surface-control);
+  border: 1px solid var(--lt-border-subtle);
+  border-radius: var(--lt-radius-control);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.app-control:hover:not(:disabled) {
+  background: var(--lt-surface-control-hover);
+  border-color: var(--lt-border-hover);
+}
+
+.app-control:focus-visible {
+  outline: 2px solid var(--lt-focus);
+  outline-offset: 2px;
 }
 
 /* Primary action button matching homepage featured card */
@@ -308,14 +389,14 @@
   border: 1px solid var(--lt-featured-border);
   color: var(--lt-featured-text);
   border-radius: var(--lt-radius-control);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.2);
   transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
 
 .app-btn-accent:hover:not(:disabled) {
   background: var(--lt-featured-bg-hover);
   border-color: var(--lt-featured-border-hover);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.28);
 }
 
 .app-btn-accent:active:not(:disabled) {
@@ -328,7 +409,7 @@
 }
 
 .app-btn-accent:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -338,6 +419,8 @@
   .linktree-card,
   .linktree-social-btn,
   .linktree-card-featured,
+  .app-surface-sm,
+  .app-control,
   .app-btn-accent {
     transition: none;
   }

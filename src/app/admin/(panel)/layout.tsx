@@ -2,7 +2,6 @@ import { LogOut } from "lucide-react";
 import { AdminMobileNav, AdminSidebarNav } from "@/components/admin/admin-nav";
 import { HexAvatar } from "@/components/hex-avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { logout } from "@/features/auth/actions";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -11,8 +10,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const admin = await requireAdmin();
   return (
     <div className="linktree-canvas flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] p-4 backdrop-blur-md md:flex">
-        <div className="flex items-center gap-3 px-1.5 py-1.5">
+      <aside className="app-chrome sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r p-4 md:flex">
+        <div className="flex items-center gap-3 px-2 py-2">
           <HexAvatar size={42} clipId="sidebar-hex-avatar" priority />
           <div className="min-w-0">
             <p className="linktree-name-gradient truncate text-[15px] font-extrabold tracking-[-0.2px]">
@@ -26,27 +25,26 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </p>
           </div>
         </div>
-        <Separator className="my-4 bg-[var(--lt-card-border)]" />
+        <Separator className="my-4 bg-[var(--lt-border-subtle)]" />
         <AdminSidebarNav />
         <div className="mt-auto space-y-2.5 pt-4">
-          <div className="flex items-center justify-between px-1.5 text-[12px] font-medium text-[var(--lt-text-secondary)]">
+          <div className="flex items-center justify-between px-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
             <span className="capitalize">{admin.role}</span>
-            <ThemeToggle size={34} />
+            <ThemeToggle size={36} />
           </div>
           <form action={logout}>
-            <Button
+            <button
               type="submit"
-              variant="outline"
-              className="h-11 w-full justify-start rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)] text-[13.5px] font-medium hover:bg-[var(--lt-card-hover)]"
+              className="app-control flex h-11 w-full items-center gap-2.5 px-3.5 text-[13.5px] font-medium text-[var(--lt-text-primary)]"
             >
-              <LogOut className="size-4" aria-hidden="true" /> Sign out
-            </Button>
+              <LogOut className="size-4 opacity-75" aria-hidden="true" /> Sign out
+            </button>
           </form>
         </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] px-4 py-2.5 backdrop-blur-md md:hidden">
+        <header className="app-chrome sticky top-0 z-10 flex items-center justify-between border-b px-4 py-2.5 md:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
             <HexAvatar size={32} clipId="mobile-hex-avatar" />
             <span className="linktree-name-gradient truncate text-[15px] font-extrabold">
@@ -54,22 +52,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <ThemeToggle size={36} />
+            <ThemeToggle size={40} />
             <form action={logout}>
-              <Button
+              <button
                 type="submit"
-                variant="outline"
-                size="icon"
-                className="size-9 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+                className="app-control flex size-10 items-center justify-center text-[var(--lt-text-primary)]"
                 aria-label="Sign out"
               >
                 <LogOut className="size-4" aria-hidden="true" />
-              </Button>
+              </button>
             </form>
           </div>
         </header>
         <AdminMobileNav />
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
       </div>
     </div>
   );

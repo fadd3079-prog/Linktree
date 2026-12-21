@@ -106,29 +106,29 @@ function LinkForm({
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="title">Title</Label>
-          <Input id="title" className="h-10 rounded-[8px]" {...form.register("title")} />
+          <Label htmlFor="title" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">Title</Label>
+          <Input id="title" className="h-11" {...form.register("title")} />
           {form.formState.errors.title ? (
             <p className="text-[12px] text-destructive">{form.formState.errors.title.message}</p>
           ) : null}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="badge">Badge</Label>
+          <Label htmlFor="badge" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">Badge</Label>
           <Input
             id="badge"
             placeholder="Optional"
-            className="h-10 rounded-[8px]"
+            className="h-11"
             {...form.register("badge")}
           />
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="url">URL</Label>
+        <Label htmlFor="url" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">URL</Label>
         <Input
           id="url"
           placeholder="https://..."
-          className="h-10 rounded-[8px]"
+          className="h-11"
           {...form.register("url")}
         />
         {form.formState.errors.url ? (
@@ -138,16 +138,16 @@ function LinkForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="subtitle">Subtitle</Label>
+          <Label htmlFor="subtitle" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">Subtitle</Label>
           <Input
             id="subtitle"
             placeholder="Optional"
-            className="h-10 rounded-[8px]"
+            className="h-11"
             {...form.register("subtitle")}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="type">Category</Label>
+          <Label htmlFor="type" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">Category</Label>
           <CategoryCombobox
             id="type"
             value={category}
@@ -174,7 +174,7 @@ function LinkForm({
               aria-pressed={icon === option}
               onClick={() => form.setValue("icon", option, { shouldDirty: true })}
               className={cn(
-                "grid size-11 place-items-center rounded-[8px] border border-[var(--lt-card-border)] bg-[var(--lt-card)] transition hover:bg-[var(--lt-card-hover)]",
+                "app-control grid size-11 place-items-center",
                 icon === option && "border-[var(--lt-focus)] ring-2 ring-[var(--lt-focus)]/30",
               )}
             >
@@ -197,7 +197,7 @@ function LinkForm({
         <button
           type="submit"
           disabled={form.formState.isSubmitting}
-          className="app-btn-accent flex h-10 min-w-[96px] items-center justify-center px-5 text-[13.5px] font-semibold"
+          className="app-btn-accent flex h-11 min-w-[104px] items-center justify-center px-5 text-[13.5px] font-semibold"
         >
           {form.formState.isSubmitting ? "Saving..." : "Save"}
         </button>
@@ -240,8 +240,8 @@ function SortableRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "app-surface flex flex-col gap-3 p-3 transition sm:flex-row sm:items-center",
-        isDragging && "z-10 opacity-90 shadow-lg ring-2 ring-[var(--lt-focus)]/40",
+        "app-surface-sm flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center",
+        isDragging && "z-10 opacity-95 shadow-xl ring-2 ring-[var(--lt-focus)]/40",
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -251,8 +251,8 @@ function SortableRow({
           aria-label={`Reorder ${link.title}`}
           title={dragDisabled ? "Clear filters to reorder" : "Drag to reorder"}
           className={cn(
-            "flex size-10 shrink-0 touch-none items-center justify-center rounded-[8px] text-[var(--lt-text-secondary)]",
-            dragDisabled ? "opacity-30" : "cursor-grab hover:bg-[var(--lt-card-hover)]",
+            "flex size-11 shrink-0 touch-none items-center justify-center rounded-[var(--lt-radius-control)] text-[var(--lt-text-secondary)]",
+            dragDisabled ? "opacity-30" : "cursor-grab hover:bg-[var(--lt-surface-control-hover)]",
           )}
           {...attributes}
           {...listeners}
@@ -260,7 +260,7 @@ function SortableRow({
           <GripVertical className="size-4.5" aria-hidden="true" />
         </button>
 
-        <span className="grid size-10 shrink-0 place-items-center rounded-[8px] border border-[var(--lt-card-border)] bg-[var(--lt-card)]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-[var(--lt-radius-control)] border border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)]">
           <Image src={link.icon || "/web.svg"} alt="" width={18} height={18} className="linktree-icon-adapt" />
         </span>
 
@@ -273,17 +273,17 @@ function SortableRow({
               {link.title}
             </span>
             {link.badge ? (
-              <span className="rounded-[6px] bg-[var(--lt-featured-badge-bg)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--lt-featured-badge-text)]">
+              <span className="rounded-full bg-[var(--lt-featured-badge-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--lt-featured-badge-text)]">
                 {link.badge}
               </span>
             ) : null}
             {link.featured ? (
-              <span className="rounded-[6px] bg-[var(--lt-badge-bg)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--lt-text-primary)]">
+              <span className="rounded-full bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--lt-text-primary)]">
                 Featured
               </span>
             ) : null}
             {!link.on ? (
-              <span className="rounded-[6px] border border-[var(--lt-card-border)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--lt-text-secondary)]">
+              <span className="rounded-full border border-[var(--lt-border-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--lt-text-secondary)]">
                 Hidden
               </span>
             ) : null}
@@ -294,13 +294,13 @@ function SortableRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-[var(--lt-card-border)] pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
+      <div className="flex items-center justify-between gap-3 border-t border-[var(--lt-border-subtle)] pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
         <div className="flex items-center gap-4">
-          <label className="flex min-h-[36px] items-center gap-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
+          <label className="flex min-h-[40px] items-center gap-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
             Active
             <Switch checked={link.on} onCheckedChange={(v) => void toggle("on", v)} />
           </label>
-          <label className="flex min-h-[36px] items-center gap-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
+          <label className="flex min-h-[40px] items-center gap-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
             Featured
             <Switch checked={link.featured} onCheckedChange={(v) => void toggle("featured", v)} />
           </label>
@@ -310,7 +310,7 @@ function SortableRow({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 rounded-[8px]"
+            className="size-11 rounded-[var(--lt-radius-control)]"
             aria-label={`Edit ${link.title}`}
             onClick={() => onEdit(link)}
           >
@@ -320,7 +320,7 @@ function SortableRow({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 rounded-[8px] text-destructive hover:text-destructive"
+            className="size-11 rounded-[var(--lt-radius-control)] text-destructive hover:text-destructive"
             aria-label={`Delete ${link.title}`}
             onClick={() => onDelete(link)}
           >
@@ -343,7 +343,15 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
   const [, startTransition] = useTransition();
 
   const categories = useMemo(
-    () => [...new Set(links.map((link) => link.type))],
+    () =>
+      [
+        ...new Map(
+          links
+            .map((link) => link.type.trim().replace(/\s+/g, " "))
+            .filter(Boolean)
+            .map((cat) => [cat.toLowerCase(), cat]),
+        ).values(),
+      ].sort((a, b) => a.localeCompare(b)),
     [links],
   );
 
@@ -413,13 +421,13 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search links..."
-              className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] pl-9"
+              className="h-11 pl-9"
               aria-label="Search links"
             />
           </div>
           <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v ?? "all")}>
             <SelectTrigger
-              className="h-11 w-full rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] sm:w-56"
+              className="h-11 w-full sm:w-56"
               aria-label="Category filter"
             >
               <SelectValue>
@@ -494,7 +502,7 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
           }
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-[12px] border-[var(--lt-card-border)] sm:max-w-lg">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit Link" : "Add Link"}</DialogTitle>
           </DialogHeader>
@@ -528,7 +536,7 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
       </Dialog>
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent className="rounded-[12px] border-[var(--lt-card-border)]">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete link?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -536,10 +544,10 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-10 rounded-[8px]">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="h-11 rounded-[var(--lt-radius-control)]">Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              className="h-10 rounded-[8px]"
+              className="h-11 rounded-[var(--lt-radius-control)]"
               onClick={() => {
                 if (!deleting) return;
                 const target = deleting;

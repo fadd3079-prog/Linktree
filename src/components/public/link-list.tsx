@@ -3,11 +3,17 @@
 import Image from "next/image";
 import type { LinkRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { getVisitAttribution } from "@/components/public/visit-tracker";
 
 function track(link: LinkRow) {
+  const attr = getVisitAttribution();
   const payload = JSON.stringify({
     linkId: link._id,
-    referer: typeof document !== "undefined" ? document.referrer : "",
+    sessionId: attr.sessionId,
+    referer: attr.referrer,
+    utmSource: attr.utmSource,
+    utmMedium: attr.utmMedium,
+    utmCampaign: attr.utmCampaign,
   });
   try {
     if (typeof navigator !== "undefined" && navigator.sendBeacon) {

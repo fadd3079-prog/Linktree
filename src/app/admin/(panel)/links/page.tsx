@@ -5,7 +5,7 @@ export default async function LinksPage() {
   const links = await getAllLinks();
   return (
     <div className="space-y-5">
-      <h1 className="text-[22px] font-bold tracking-[-0.4px] text-[var(--lt-text-primary)]">
+      <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
         Links
       </h1>
       <LinksManager initialLinks={links} />

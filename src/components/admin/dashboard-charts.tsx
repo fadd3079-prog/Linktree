@@ -89,7 +89,7 @@ function DonutCard({
         <h3 className="truncate text-[14.5px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)]">
           {title}
         </h3>
-        <span className="shrink-0 rounded-[6px] bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--lt-text-secondary)] tabular-nums">
+        <span className="shrink-0 rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--lt-text-secondary)] tabular-nums">
           {formatNumber(total)}
         </span>
       </div>
@@ -165,11 +165,11 @@ function DonutCard({
           </ul>
 
           {otherItem?.children && otherItem.children.length > 0 ? (
-            <div className="border-t border-[var(--lt-card-border)] pt-2.5">
+            <div className="border-t border-[var(--lt-border-subtle)] pt-2.5">
               <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
-                className="flex min-h-[36px] w-full items-center justify-between text-[12px] font-medium text-[var(--lt-text-secondary)] transition hover:text-[var(--lt-text-primary)]"
+                className="flex min-h-[40px] w-full items-center justify-between text-[12px] font-medium text-[var(--lt-text-secondary)] transition hover:text-[var(--lt-text-primary)]"
               >
                 <span>Other ({otherItem.children.length})</span>
                 {expanded ? (
@@ -372,7 +372,7 @@ export function DashboardCharts({ stats }: { stats: DashboardStats }) {
                           {item.title}
                         </span>
                         {item.isDeleted ? (
-                          <span className="shrink-0 rounded-[6px] border border-[var(--lt-card-border)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--lt-text-secondary)]">
+                          <span className="shrink-0 rounded-full border border-[var(--lt-border-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--lt-text-secondary)]">
                             Deleted
                           </span>
                         ) : null}

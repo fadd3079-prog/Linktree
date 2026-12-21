@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -72,10 +71,10 @@ export function DateRangeFilter({
                 navigate({ range: preset.key, bots: includeBots });
               }}
               className={cn(
-                "inline-flex h-10 min-w-[44px] items-center justify-center rounded-[8px] px-3.5 text-[13px] font-medium transition",
+                "inline-flex h-11 min-w-[44px] items-center justify-center rounded-[var(--lt-radius-control)] px-3.5 text-[13px] font-medium transition",
                 active
                   ? "app-btn-accent font-semibold"
-                  : "border border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] text-[var(--lt-text-secondary)] hover:border-[var(--lt-card-border-hover)] hover:text-[var(--lt-text-primary)]",
+                  : "app-control text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
               )}
             >
               {preset.label}
@@ -90,10 +89,10 @@ export function DateRangeFilter({
             setError("");
           }}
           className={cn(
-            "inline-flex h-10 items-center justify-center gap-1.5 rounded-[8px] px-3.5 text-[13px] font-medium transition",
+            "inline-flex h-11 items-center justify-center gap-1.5 rounded-[var(--lt-radius-control)] px-3.5 text-[13px] font-medium transition",
             range === "custom" || showCustom
               ? "app-btn-accent font-semibold"
-              : "border border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] text-[var(--lt-text-secondary)] hover:border-[var(--lt-card-border-hover)] hover:text-[var(--lt-text-primary)]",
+              : "app-control text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
           )}
         >
           <CalendarDays className="size-3.5" aria-hidden="true" />
@@ -112,10 +111,10 @@ export function DateRangeFilter({
           }
           aria-pressed={includeBots}
           className={cn(
-            "inline-flex h-10 items-center justify-center rounded-[8px] border px-3.5 text-[13px] font-medium transition",
+            "inline-flex h-11 items-center justify-center rounded-[var(--lt-radius-control)] px-3.5 text-[13px] font-medium transition",
             includeBots
-              ? "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-              : "border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] text-[var(--lt-text-secondary)] hover:border-[var(--lt-card-border-hover)] hover:text-[var(--lt-text-primary)]",
+              ? "border border-amber-500/45 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              : "app-control text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
           )}
         >
           {includeBots ? "Bots included" : "Include bots"}
@@ -123,8 +122,8 @@ export function DateRangeFilter({
       </div>
 
       {showCustom ? (
-        <form onSubmit={applyCustom} className="app-surface flex flex-wrap items-end gap-3 p-3.5">
-          <div className="space-y-1">
+        <form onSubmit={applyCustom} className="app-surface-sm flex flex-wrap items-end gap-3 p-4">
+          <div className="space-y-1.5">
             <label htmlFor="range-from" className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
               From (WIB)
             </label>
@@ -133,10 +132,10 @@ export function DateRangeFilter({
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              className="h-10 w-40 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+              className="h-11 w-40"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label htmlFor="range-to" className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
               To (WIB)
             </label>
@@ -145,12 +144,15 @@ export function DateRangeFilter({
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              className="h-10 w-40 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+              className="h-11 w-40"
             />
           </div>
-          <Button type="submit" className="app-btn-accent h-10 px-4 text-[13px] font-semibold">
+          <button
+            type="submit"
+            className="app-btn-accent flex h-11 items-center justify-center px-5 text-[13px] font-semibold"
+          >
             Apply
-          </Button>
+          </button>
           {error ? <p className="w-full text-[12px] text-destructive">{error}</p> : null}
         </form>
       ) : null}

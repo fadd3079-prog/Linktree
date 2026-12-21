@@ -25,22 +25,36 @@ type Props = {
   onChange: (value: string) => void;
 };
 
+function normalizeText(raw: string): string {
+  return raw.trim().replace(/\s+/g, " ");
+}
+
 export function CategoryCombobox({ id, value, categories, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const query = value.trim().toLowerCase();
+  const cleaned = normalizeText(value);
+  const query = cleaned.toLowerCase();
 
   const options = useMemo(() => {
-    const unique = [...new Map(categories.map((c) => [c.toLowerCase(), c])).values()];
+    const unique = [
+      ...new Map(
+        categories
+          .map((c) => normalizeText(c))
+          .filter(Boolean)
+          .map((c) => [c.toLowerCase(), c]),
+      ).values(),
+    ];
     return unique
       .filter((c) => !query || c.toLowerCase().includes(query))
       .sort((a, b) => a.localeCompare(b));
   }, [categories, query]);
 
-  const exactMatch = categories.some((c) => c.toLowerCase() === query);
+  const exactMatch = categories.some(
+    (c) => normalizeText(c).toLowerCase() === query,
+  );
   const showCreate = query.length > 0 && !exactMatch;
 
   function select(category: string) {
-    onChange(category);
+    onChange(normalizeText(category));
     setOpen(false);
   }
 
@@ -50,9 +64,11 @@ export function CategoryCombobox({ id, value, categories, onChange }: Props) {
         <Input
           id={id}
           value={value}
-          placeholder="Type or select a category"
+          placeholder="Select or type a category"
           autoComplete="off"
-          className="h-10 rounded-[8px] pr-10"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          className="h-11 pr-11"
           onChange={(event) => {
             onChange(event.target.value);
             setOpen(true);
@@ -66,17 +82,16 @@ export function CategoryCombobox({ id, value, categories, onChange }: Props) {
               variant="ghost"
               size="icon"
               aria-label="Show categories"
-              className="absolute top-1/2 right-1 size-8 -translate-y-1/2"
+              className="absolute top-1/2 right-1 size-9 -translate-y-1/2 rounded-[var(--lt-radius-control)]"
             />
           }
         >
-          <ChevronDown className="size-4 opacity-60" />
+          <ChevronDown className="size-4 opacity-60" aria-hidden="true" />
         </PopoverTrigger>
       </div>
       <PopoverContent
         align="start"
         className="w-[var(--anchor-width)] min-w-56 p-0"
-        onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <Command shouldFilter={false}>
           <CommandList>
@@ -93,17 +108,18 @@ export function CategoryCombobox({ id, value, categories, onChange }: Props) {
                       "size-4",
                       category.toLowerCase() === query ? "opacity-100" : "opacity-0",
                     )}
+                    aria-hidden="true"
                   />
                   {category}
                 </CommandItem>
               ))}
               {showCreate ? (
                 <CommandItem
-                  value={`__create__${value.trim()}`}
-                  onSelect={() => select(value.trim())}
+                  value={`__create__${cleaned}`}
+                  onSelect={() => select(cleaned)}
                 >
-                  <Plus className="size-4" />
-                  Create “{value.trim()}”
+                  <Plus className="size-4" aria-hidden="true" />
+                  Create &ldquo;{cleaned}&rdquo;
                 </CommandItem>
               ) : null}
             </CommandGroup>

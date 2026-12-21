@@ -44,7 +44,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <ThemeProvider>
           <TooltipProvider>{children}</TooltipProvider>
-          <Toaster richColors position="top-center" />
+          <Toaster
+            richColors
+            position="top-center"
+            toastOptions={{
+              className: "!rounded-[12px] !border-[var(--lt-border-subtle)] !backdrop-blur-xl",
+            }}
+          />
         </ThemeProvider>
       </body>
     </html>

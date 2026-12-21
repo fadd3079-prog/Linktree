@@ -40,20 +40,20 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <div className="app-surface w-full p-6">
-      <h1 className="mb-5 text-center text-[17px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)]">
+    <div className="app-surface w-full p-6 sm:p-7">
+      <h1 className="mb-6 text-center text-[18px] font-semibold tracking-[-0.25px] text-[var(--lt-text-primary)]">
         Set new password
       </h1>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="password" className="text-[13px] font-medium">
+          <Label htmlFor="password" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">
             New password
           </Label>
           <Input
             id="password"
             type="password"
             autoComplete="new-password"
-            className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+            className="h-11"
             {...form.register("password")}
           />
           {form.formState.errors.password ? (
@@ -61,27 +61,29 @@ export function ResetPasswordForm() {
           ) : null}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="confirm" className="text-[13px] font-medium">
+          <Label htmlFor="confirm" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">
             Confirm password
           </Label>
           <Input
             id="confirm"
             type="password"
             autoComplete="new-password"
-            className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+            className="h-11"
             {...form.register("confirm")}
           />
           {form.formState.errors.confirm ? (
             <p className="text-[12px] text-destructive">{form.formState.errors.confirm.message}</p>
           ) : null}
         </div>
-        <button
-          type="submit"
-          disabled={form.formState.isSubmitting}
-          className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
-        >
-          {form.formState.isSubmitting ? "Updating..." : "Update password"}
-        </button>
+        <div className="pt-1">
+          <button
+            type="submit"
+            disabled={form.formState.isSubmitting}
+            className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
+          >
+            {form.formState.isSubmitting ? "Updating..." : "Update password"}
+          </button>
+        </div>
       </form>
     </div>
   );

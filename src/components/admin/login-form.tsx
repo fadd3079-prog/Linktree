@@ -91,15 +91,15 @@ export function LoginForm() {
   }
 
   return (
-    <div className="app-surface w-full p-6">
-      <h2 className="mb-5 text-center text-[17px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)]">
+    <div className="app-surface w-full p-6 sm:p-7">
+      <h2 className="mb-6 text-center text-[18px] font-semibold tracking-[-0.25px] text-[var(--lt-text-primary)]">
         {mode === "login" ? "Sign in" : "Reset password"}
       </h2>
 
       {errorMsg ? (
         <div
           role="alert"
-          className="mb-4 rounded-[8px] border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-[13px] text-destructive"
+          className="mb-4 rounded-[var(--lt-radius-control)] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive"
         >
           {errorMsg}
         </div>
@@ -107,7 +107,7 @@ export function LoginForm() {
 
       <form onSubmit={form.handleSubmit(onLogin)} className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-[13px] font-medium">
+          <Label htmlFor="email" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">
             Email
           </Label>
           <Input
@@ -115,7 +115,7 @@ export function LoginForm() {
             type="email"
             autoComplete="email"
             placeholder="name@domain.com"
-            className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+            className="h-11"
             {...form.register("email")}
           />
           {form.formState.errors.email ? (
@@ -125,7 +125,7 @@ export function LoginForm() {
 
         {mode === "login" ? (
           <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-[13px] font-medium">
+            <Label htmlFor="password" className="text-[13px] font-medium text-[var(--lt-text-secondary)]">
               Password
             </Label>
             <Input
@@ -133,7 +133,7 @@ export function LoginForm() {
               type="password"
               autoComplete="current-password"
               placeholder="Password"
-              className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+              className="h-11"
               {...form.register("password")}
             />
             {form.formState.errors.password ? (
@@ -142,24 +142,26 @@ export function LoginForm() {
           </div>
         ) : null}
 
-        {mode === "login" ? (
-          <button
-            type="submit"
-            disabled={busy}
-            className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
-          >
-            {busy ? "Signing in..." : "Sign in"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onForgot}
-            className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
-          >
-            {busy ? "Sending..." : "Send reset link"}
-          </button>
-        )}
+        <div className="pt-1">
+          {mode === "login" ? (
+            <button
+              type="submit"
+              disabled={busy}
+              className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
+            >
+              {busy ? "Signing in..." : "Sign in"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onForgot}
+              className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
+            >
+              {busy ? "Sending..." : "Send reset link"}
+            </button>
+          )}
+        </div>
 
         <button
           type="button"

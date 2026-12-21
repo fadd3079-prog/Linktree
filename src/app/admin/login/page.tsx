@@ -30,7 +30,7 @@ export default async function LoginPage() {
           </p>
         </div>
 
-        <Suspense fallback={<Skeleton className="h-[300px] w-full rounded-[12px]" />}>
+        <Suspense fallback={<Skeleton className="h-[316px] w-full rounded-[var(--lt-radius-surface)]" />}>
           <LoginForm />
         </Suspense>
 

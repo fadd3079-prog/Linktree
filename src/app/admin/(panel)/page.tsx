@@ -75,13 +75,13 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <h1 className="text-[22px] font-bold tracking-[-0.4px] text-[var(--lt-text-primary)]">
+          <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
             Overview
           </h1>
           {typeof stats.botCount === "number" && !includeBots && stats.botCount > 0 ? (
-            <span className="rounded-[6px] bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
+            <span className="rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
               {formatNumber(stats.botCount)} bots filtered
             </span>
           ) : null}
@@ -94,20 +94,20 @@ export default async function DashboardPage({
         />
       </div>
 
-      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
-          <div key={kpi.label} className="app-surface p-4.5">
+          <div key={kpi.label} className="app-surface-sm p-5">
             <div className="flex items-center justify-between">
               <span className="text-[12.5px] font-medium text-[var(--lt-text-secondary)]">
                 {kpi.label}
               </span>
-              <kpi.icon className="size-4 text-[var(--lt-text-secondary)]" aria-hidden="true" />
+              <kpi.icon className="size-4 text-[var(--lt-text-secondary)] opacity-80" aria-hidden="true" />
             </div>
-            <div className="mt-2 flex items-baseline justify-between gap-2">
-              <span className="text-[28px] leading-none font-bold tracking-[-0.5px] text-[var(--lt-text-primary)] tabular-nums">
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <span className="text-[30px] leading-none font-bold tracking-[-0.6px] text-[var(--lt-text-primary)] tabular-nums">
                 {kpi.value}
               </span>
-              <span className="shrink-0 rounded-[6px] bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)]">
+              <span className="shrink-0 rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)]">
                 {kpi.tag}
               </span>
             </div>
@@ -118,18 +118,18 @@ export default async function DashboardPage({
       <DashboardCharts stats={stats} />
 
       <section className="app-surface overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[var(--lt-card-border)] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[var(--lt-border-subtle)] px-5 py-4">
           <h3 className="text-[14.5px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)]">
             Recent Clicks
           </h3>
-          <span className="rounded-[6px] bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--lt-text-secondary)] tabular-nums">
+          <span className="rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--lt-text-secondary)] tabular-nums">
             {recentLogs.length}
           </span>
         </div>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="border-[var(--lt-card-border)] hover:bg-transparent">
+              <TableRow className="border-[var(--lt-border-subtle)] hover:bg-transparent">
                 <TableHead className="px-5 text-[12px] font-medium text-[var(--lt-text-secondary)]">
                   Time (WIB)
                 </TableHead>
@@ -154,7 +154,7 @@ export default async function DashboardPage({
               {recentLogs.map((log) => (
                 <TableRow
                   key={log.id}
-                  className="border-[var(--lt-card-border)] hover:bg-[var(--lt-card-hover)]"
+                  className="border-[var(--lt-border-subtle)] hover:bg-[var(--lt-surface-card-hover)]"
                 >
                   <TableCell className="px-5 text-[12px] whitespace-nowrap text-[var(--lt-text-secondary)] tabular-nums">
                     {log.time_wib}
@@ -172,9 +172,9 @@ export default async function DashboardPage({
                   <TableCell className="px-5">
                     <span
                       className={cn(
-                        "inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-semibold",
+                        "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
                         log.is_bot
-                          ? "bg-destructive/15 text-destructive"
+                          ? "bg-destructive/12 text-destructive"
                           : "bg-[var(--lt-badge-bg)] text-[var(--lt-text-primary)]",
                       )}
                     >
@@ -187,7 +187,7 @@ export default async function DashboardPage({
                 <TableRow>
                   <TableCell
                     colSpan={6}
-                    className="py-10 text-center text-[13px] text-[var(--lt-text-secondary)]"
+                    className="py-12 text-center text-[13px] text-[var(--lt-text-secondary)]"
                   >
                     No clicks in this range.
                   </TableCell>

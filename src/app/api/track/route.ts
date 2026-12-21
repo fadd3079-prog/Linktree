@@ -1,23 +1,22 @@
-import { createHash } from "node:crypto";
-import net from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
-import { UAParser } from "ua-parser-js";
 import { z } from "zod";
 import {
-  detectBot,
-  getWibDateString,
-  normalizeBrowserLabel,
-  normalizeDeviceLabel,
-  normalizeOsLabel,
-} from "@/lib/analytics/utils";
+  computeVisitorKey,
+  extractClientIp,
+  parseRequestAgent,
+  sanitizeLogUrl,
+} from "@/lib/analytics/request";
+import { classifySource } from "@/lib/analytics/source";
+import { getWibDateString } from "@/lib/analytics/utils";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-const MAX_URL_LENGTH = 500;
-const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
 
 const payloadSchema = z.object({
   linkId: z.string().uuid(),
   referer: z.string().max(2048).optional().default(""),
+  sessionId: z.string().max(64).optional().default(""),
+  utmSource: z.string().max(100).optional().default(""),
+  utmMedium: z.string().max(100).optional().default(""),
+  utmCampaign: z.string().max(150).optional().default(""),
 });
 
 const RATE_WINDOW_MS = 60_000;
@@ -25,58 +24,6 @@ const RATE_MAX_PER_IP = 40;
 const DUPLICATE_WINDOW_MS = 1_500;
 const rateBuckets = new Map<string, { count: number; windowStart: number }>();
 const recentClicks = new Map<string, number>();
-
-function cleanCandidateIp(raw: string | null | undefined): string {
-  if (!raw) return "";
-  let ip = raw.trim();
-  if (!ip) return "";
-  const bracketed = ip.match(/^\[([^\]]+)\](?::\d+)?$/);
-  if (bracketed) ip = bracketed[1];
-  else if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(ip)) ip = ip.split(":")[0];
-  if (ip.toLowerCase().startsWith("::ffff:")) {
-    const mapped = ip.slice(7);
-    if (net.isIP(mapped) === 4) ip = mapped;
-  }
-  return net.isIP(ip) ? ip : "";
-}
-
-function extractClientIp(request: NextRequest): string {
-  const singleHeaders = [
-    request.headers.get("cf-connecting-ip"),
-    request.headers.get("true-client-ip"),
-    request.headers.get("x-real-ip"),
-  ];
-  for (const h of singleHeaders) {
-    const cleaned = cleanCandidateIp(h);
-    if (cleaned) return cleaned;
-  }
-  const listHeaders = [
-    request.headers.get("x-vercel-forwarded-for"),
-    request.headers.get("x-forwarded-for"),
-  ];
-  for (const raw of listHeaders) {
-    if (!raw) continue;
-    for (const part of raw.split(",")) {
-      const cleaned = cleanCandidateIp(part);
-      if (cleaned) return cleaned;
-    }
-  }
-  return "unknown";
-}
-
-function sanitizeLogUrl(rawUrl: string): string {
-  if (!rawUrl) return "";
-  try {
-    const parsed = new URL(rawUrl.trim().slice(0, MAX_URL_LENGTH));
-    if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) return "";
-    if (parsed.protocol === "mailto:" || parsed.protocol === "tel:") {
-      return `${parsed.protocol}${parsed.pathname}`.slice(0, MAX_URL_LENGTH);
-    }
-    return `${parsed.origin}${parsed.pathname}`.slice(0, MAX_URL_LENGTH);
-  } catch {
-    return "";
-  }
-}
 
 function isRateLimited(ip: string, nowMs: number): boolean {
   if (!ip || ip === "unknown") return false;
@@ -125,34 +72,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, deduplicated: true });
   }
 
-  const userAgent = (request.headers.get("user-agent") ?? "").slice(0, 500);
-  const parsed = new UAParser(userAgent).getResult();
-  let rawDevice = "Desktop";
-  if (
-    parsed.device.type === "mobile" ||
-    parsed.device.type === "wearable" ||
-    parsed.device.type === "embedded"
-  ) {
-    rawDevice = "Mobile";
-  } else if (parsed.device.type === "tablet") {
-    rawDevice = "Tablet";
-  } else if (/ipad|tablet/i.test(userAgent)) {
-    rawDevice = "Tablet";
-  } else if (/mobile|iphone|ipod|android/i.test(userAgent)) {
-    rawDevice = "Mobile";
-  }
-
-  const isBot = detectBot(userAgent);
-  const device = normalizeDeviceLabel(rawDevice);
-  const browser = normalizeBrowserLabel(parsed.browser.name, userAgent);
-  const os = normalizeOsLabel(parsed.os.name);
-  const visitorKey =
-    ip !== "unknown" || userAgent
-      ? createHash("sha256").update(`${ip}|${userAgent}`).digest("hex").slice(0, 32)
-      : null;
+  const agent = parseRequestAgent(request.headers.get("user-agent") ?? "");
+  const visitorKey = computeVisitorKey(ip, agent.userAgent);
+  const cleanReferer = sanitizeLogUrl(payload.referer || request.headers.get("referer") || "");
 
   const supabase = createAdminClient();
-  // Verifikasi tautan benar-benar ada & aktif; jangan percaya judul/URL dari client.
   const { data: link } = await supabase
     .from("links")
     .select("_id,title,url")
@@ -164,22 +88,81 @@ export async function POST(request: NextRequest) {
   const { error } = await supabase.from("click_logs").insert({
     linkId: link._id,
     title: link.title,
-    url: sanitizeLogUrl(link.url) || link.url.slice(0, MAX_URL_LENGTH),
-    device,
-    browser,
-    os,
+    url: sanitizeLogUrl(link.url) || link.url.slice(0, 500),
+    device: agent.device,
+    browser: agent.browser,
+    os: agent.os,
     origin: sanitizeLogUrl(request.headers.get("origin") ?? ""),
-    referer: sanitizeLogUrl(payload.referer || request.headers.get("referer") || ""),
+    referer: cleanReferer,
     ip,
     timestamp: now.toISOString(),
     dateString: getWibDateString(now),
-    user_agent: userAgent,
-    is_bot: isBot,
+    user_agent: agent.userAgent,
+    is_bot: agent.isBot,
     visitor_key: visitorKey,
   });
   if (error) return NextResponse.json({ success: false }, { status: 500 });
 
-  if (!isBot) {
+  // Inherit initial visit source/UTM from the same session when client omits UTM.
+  let resolvedUtmSource = payload.utmSource.trim();
+  let resolvedUtmMedium = payload.utmMedium.trim();
+  let resolvedUtmCampaign = payload.utmCampaign.trim();
+  let resolvedReferrer = sanitizeLogUrl(payload.referer);
+  let resolvedSource = "";
+  let resolvedDomain: string | null = null;
+
+  if (payload.sessionId && !resolvedUtmSource) {
+    const { data: sessionView } = await supabase
+      .from("visitor_events")
+      .select("source,source_domain,referrer,utm_source,utm_medium,utm_campaign")
+      .eq("session_id", payload.sessionId)
+      .eq("event_type", "view")
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (sessionView) {
+      resolvedSource = sessionView.source ?? "";
+      resolvedDomain = sessionView.source_domain ?? null;
+      resolvedReferrer = sessionView.referrer ?? resolvedReferrer;
+      resolvedUtmSource = sessionView.utm_source ?? "";
+      resolvedUtmMedium = sessionView.utm_medium ?? resolvedUtmMedium;
+      resolvedUtmCampaign = sessionView.utm_campaign ?? resolvedUtmCampaign;
+    }
+  }
+
+  if (!resolvedSource) {
+    const classified = classifySource({
+      referrer: resolvedReferrer || cleanReferer,
+      utmSource: resolvedUtmSource,
+      selfHost: request.nextUrl.hostname,
+    });
+    resolvedSource = classified.source;
+    resolvedDomain = classified.domain;
+  }
+
+  await supabase.from("visitor_events").insert({
+    session_id: payload.sessionId || null,
+    event_type: "click",
+    path: "/",
+    link_id: link._id,
+    link_title: link.title,
+    source: resolvedSource,
+    source_domain: resolvedDomain,
+    referrer: resolvedReferrer || null,
+    utm_source: resolvedUtmSource || null,
+    utm_medium: resolvedUtmMedium || null,
+    utm_campaign: resolvedUtmCampaign || null,
+    device: agent.device,
+    browser: agent.browser,
+    os: agent.os,
+    ip,
+    user_agent: agent.userAgent,
+    is_bot: agent.isBot,
+    visitor_key: visitorKey,
+    created_at: now.toISOString(),
+  });
+
+  if (!agent.isBot) {
     await supabase.rpc("increment_clicks", { p_id: link._id });
   }
   return NextResponse.json({ success: true });

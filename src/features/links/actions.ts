@@ -12,10 +12,27 @@ function refresh() {
   revalidatePath("/admin/links");
 }
 
+/** Trim + samakan kapitalisasi dengan kategori yang sudah ada di database. */
+async function normalizeCategory(
+  supabase: ReturnType<typeof createAdminClient>,
+  raw: string,
+): Promise<string> {
+  const cleaned = raw.trim().replace(/\s+/g, " ");
+  if (!cleaned) throw new Error("Category is required.");
+  const { data } = await supabase.from("links").select("type");
+  const existing = (data ?? [])
+    .map((row) => String(row.type ?? ""))
+    .find(
+      (type) => type.trim().replace(/\s+/g, " ").toLowerCase() === cleaned.toLowerCase(),
+    );
+  return existing ? existing.trim().replace(/\s+/g, " ") : cleaned;
+}
+
 export async function createLink(input: LinkInput) {
   await assertAdmin();
   const values = linkSchema.parse(input);
   const supabase = createAdminClient();
+  values.type = await normalizeCategory(supabase, values.type);
   const { data: last } = await supabase
     .from("links")
     .select("order")
@@ -36,6 +53,7 @@ export async function updateLink(id: string, input: LinkInput) {
   const linkId = z.string().uuid().parse(id);
   const values = linkSchema.parse(input);
   const supabase = createAdminClient();
+  values.type = await normalizeCategory(supabase, values.type);
   const { error } = await supabase
     .from("links")
     .update({ ...values, updatedAt: new Date().toISOString() })
