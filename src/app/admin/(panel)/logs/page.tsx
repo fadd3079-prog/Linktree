@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { LogsTable } from "@/components/admin/logs-table";
 import { getClickLogs } from "@/features/analytics/queries";
 

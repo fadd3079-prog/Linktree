@@ -118,6 +118,55 @@ export async function getDashboardStats(
   };
 }
 
+export type OverviewVisitorStats = {
+  pageViews: number;
+  sessions: number;
+  topSources: { name: string; value: number }[];
+};
+
+export async function getOverviewVisitorStats(
+  from: string | null,
+  to: string | null,
+  includeBots = false,
+): Promise<OverviewVisitorStats> {
+  const supabase = createAdminClient();
+  let query = supabase
+    .from("visitor_events")
+    .select("event_type,session_id,source")
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  if (from) query = query.gte("created_at", from);
+  if (to) query = query.lt("created_at", to);
+  if (!includeBots) query = query.eq("is_bot", false);
+
+  const { data, error } = await query;
+  if (error || !data) {
+    return { pageViews: 0, sessions: 0, topSources: [] };
+  }
+
+  let pageViews = 0;
+  const sessionSet = new Set<string>();
+  const sourceCounts = new Map<string, number>();
+
+  for (const row of data) {
+    if (row.event_type === "view") pageViews += 1;
+    if (row.session_id) sessionSet.add(row.session_id);
+    const src = row.source || "Direct";
+    sourceCounts.set(src, (sourceCounts.get(src) ?? 0) + 1);
+  }
+
+  const topSources = [...sourceCounts.entries()]
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
+    .slice(0, 5);
+
+  return {
+    pageViews,
+    sessions: sessionSet.size,
+    topSources,
+  };
+}
+
 export async function getClickLogs(limit = 1000): Promise<ClickLog[]> {
   const supabase = createAdminClient();
   const { data, error } = await supabase

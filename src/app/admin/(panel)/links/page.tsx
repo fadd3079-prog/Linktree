@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { LinksManager } from "@/components/admin/links-manager";
 import { getAllLinks } from "@/features/links/queries";
 

@@ -1,4 +1,6 @@
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, LogOut } from "lucide-react";
+import { RefreshButton } from "@/components/admin/refresh-button";
 import { AdminMobileNav, AdminSidebarNav } from "@/components/admin/admin-nav";
 import { HexAvatar } from "@/components/hex-avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -25,21 +27,35 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </p>
           </div>
         </div>
+
         <Separator className="my-4 bg-[var(--lt-border-subtle)]" />
         <AdminSidebarNav />
-        <div className="mt-auto space-y-2.5 pt-4">
-          <div className="flex items-center justify-between px-2 text-[12px] font-medium text-[var(--lt-text-secondary)]">
-            <span className="capitalize">{admin.role}</span>
-            <ThemeToggle size={36} />
-          </div>
-          <form action={logout}>
-            <button
-              type="submit"
-              className="app-control flex h-11 w-full items-center gap-2.5 px-3.5 text-[13.5px] font-medium text-[var(--lt-text-primary)]"
+
+        <div className="mt-auto pt-4">
+          <Separator className="mb-3 bg-[var(--lt-border-subtle)]" />
+          <div className="flex items-center justify-between gap-2 px-1">
+            <Link
+              href="/"
+              target="_blank"
+              rel="noreferrer"
+              title="View site"
+              aria-label="View site"
+              className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]"
             >
-              <LogOut className="size-4 opacity-75" aria-hidden="true" /> Sign out
-            </button>
-          </form>
+              <ExternalLink className="size-4" aria-hidden="true" />
+            </Link>
+            <ThemeToggle size={40} />
+            <form action={logout}>
+              <button
+                type="submit"
+                title="Sign out"
+                aria-label="Sign out"
+                className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)] hover:text-destructive"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+              </button>
+            </form>
+          </div>
         </div>
       </aside>
 
@@ -51,13 +67,24 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               Fadd Graphics
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <Link
+              href="/"
+              target="_blank"
+              rel="noreferrer"
+              title="View site"
+              aria-label="View site"
+              className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)]"
+            >
+              <ExternalLink className="size-4" aria-hidden="true" />
+            </Link>
             <ThemeToggle size={40} />
             <form action={logout}>
               <button
                 type="submit"
-                className="app-control flex size-10 items-center justify-center text-[var(--lt-text-primary)]"
+                title="Sign out"
                 aria-label="Sign out"
+                className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)] hover:text-destructive"
               >
                 <LogOut className="size-4" aria-hidden="true" />
               </button>
@@ -65,7 +92,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </div>
         </header>
         <AdminMobileNav />
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+          <div className="mb-4 flex justify-end">
+            <RefreshButton />
+          </div>
+          {children}
+        </main>
       </div>
     </div>
   );

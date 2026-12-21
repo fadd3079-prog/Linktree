@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ExternalLink, LayoutDashboard, Link2, ListOrdered } from "lucide-react";
+import { Activity, LayoutDashboard, Link2, ListOrdered } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/visitors", label: "Visitor Activity", icon: Activity, exact: false },
   { href: "/admin/links", label: "Links", icon: Link2, exact: false },
+  { href: "/admin/visitors", label: "Visitor Activity", icon: Activity, exact: false },
   { href: "/admin/logs", label: "Click Logs", icon: ListOrdered, exact: false },
 ];
 
@@ -37,15 +37,6 @@ export function AdminSidebarNav() {
           </Link>
         );
       })}
-      <Link
-        href="/"
-        target="_blank"
-        rel="noreferrer"
-        className="flex h-11 w-full items-center gap-2.5 rounded-[var(--lt-radius-control)] px-3.5 text-[13.5px] font-medium text-[var(--lt-text-secondary)] transition hover:bg-[var(--lt-surface-card-hover)] hover:text-[var(--lt-text-primary)]"
-      >
-        <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
-        View Site
-      </Link>
     </nav>
   );
 }
@@ -78,15 +69,6 @@ export function AdminMobileNav() {
           </Link>
         );
       })}
-      <Link
-        href="/"
-        target="_blank"
-        rel="noreferrer"
-        className="app-control inline-flex h-11 shrink-0 items-center gap-1.5 px-3.5 text-[13px] font-medium text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]"
-      >
-        <ExternalLink className="size-3.5" aria-hidden="true" />
-        Site
-      </Link>
     </nav>
   );
 }

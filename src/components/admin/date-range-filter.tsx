@@ -58,46 +58,47 @@ export function DateRangeFilter({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Date range">
-        {PRESETS.map((preset) => {
-          const active = range === preset.key && !showCustom;
-          return (
-            <button
-              key={preset.key}
-              type="button"
-              onClick={() => {
-                setShowCustom(false);
-                setError("");
-                navigate({ range: preset.key, bots: includeBots });
-              }}
-              className={cn(
-                "inline-flex h-11 min-w-[44px] items-center justify-center rounded-[var(--lt-radius-control)] px-3.5 text-[13px] font-medium transition",
-                active
-                  ? "app-btn-accent font-semibold"
-                  : "app-control text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
-              )}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => {
-            setShowCustom((v) => !v);
-            setError("");
-          }}
-          className={cn(
-            "inline-flex h-11 items-center justify-center gap-1.5 rounded-[var(--lt-radius-control)] px-3.5 text-[13px] font-medium transition",
-            range === "custom" || showCustom
-              ? "app-btn-accent font-semibold"
-              : "app-control text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
-          )}
-        >
-          <CalendarDays className="size-3.5" aria-hidden="true" />
-          Custom
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2.5" role="group" aria-label="Date range">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--lt-radius-card-sm)] border border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)] p-1">
+          {PRESETS.map((preset) => {
+            const active = range === preset.key && !showCustom;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => {
+                  setShowCustom(false);
+                  setError("");
+                  navigate({ range: preset.key, bots: includeBots });
+                }}
+                className={cn(
+                  "inline-flex h-9 min-w-[44px] items-center justify-center rounded-[var(--lt-radius-control)] px-3 text-[13px] font-medium transition",
+                  active
+                    ? "app-btn-accent font-semibold"
+                    : "text-[var(--lt-text-secondary)] hover:bg-[var(--lt-surface-control-hover)] hover:text-[var(--lt-text-primary)]",
+                )}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setShowCustom((v) => !v);
+              setError("");
+            }}
+            className={cn(
+              "inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--lt-radius-control)] px-3 text-[13px] font-medium transition",
+              range === "custom" || showCustom
+                ? "app-btn-accent font-semibold"
+                : "text-[var(--lt-text-secondary)] hover:bg-[var(--lt-surface-control-hover)] hover:text-[var(--lt-text-primary)]",
+            )}
+          >
+            <CalendarDays className="size-3.5" aria-hidden="true" />
+            Custom
+          </button>
+        </div>
 
         <button
           type="button"
