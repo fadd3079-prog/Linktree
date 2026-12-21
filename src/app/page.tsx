@@ -31,9 +31,17 @@ export default async function HomePage() {
   const social = links.filter((link) => link.type === "social");
   const rest = links.filter((link) => link.type !== "social");
   const groups = groupByCategory(rest);
+  const groupsWithDelay: { category: string; items: LinkRow[]; baseDelay: number }[] = [];
+  let offset = 0;
+  for (const [category, items] of groups) {
+    groupsWithDelay.push({
+      category,
+      items,
+      baseDelay: Math.min(0.16 + offset * 0.035, 0.5),
+    });
+    offset += items.length;
+  }
   const currentYear = new Date().getFullYear();
-
-  let runningOffset = 0;
 
   return (
     <main className="linktree-canvas flex justify-center">
@@ -119,20 +127,16 @@ export default async function HomePage() {
               ) : (
                 <>
                   <SocialIcons links={social} />
-                  {groups.map(([category, items]) => {
-                    const baseDelay = Math.min(0.16 + runningOffset * 0.035, 0.5);
-                    runningOffset += items.length;
-                    return (
-                      <div key={category} className="flex w-full flex-col pt-1 pb-2">
-                        <Reveal delay={Math.max(baseDelay - 0.02, 0.12)}>
-                          <h2 className="mx-2 mt-2.5 mb-[5px] text-left text-[12px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:mx-2.5 md:mt-3 md:mb-1.5 md:text-[13px]">
-                            {category}
-                          </h2>
-                        </Reveal>
-                        <LinkCards links={items} baseDelay={baseDelay} />
-                      </div>
-                    );
-                  })}
+                  {groupsWithDelay.map(({ category, items, baseDelay }) => (
+                    <div key={category} className="flex w-full flex-col pt-1 pb-2">
+                      <Reveal delay={Math.max(baseDelay - 0.02, 0.12)}>
+                        <h2 className="mx-2 mt-2.5 mb-[5px] text-left text-[12px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:mx-2.5 md:mt-3 md:mb-1.5 md:text-[13px]">
+                          {category}
+                        </h2>
+                      </Reveal>
+                      <LinkCards links={items} baseDelay={baseDelay} />
+                    </div>
+                  ))}
                 </>
               )}
             </section>

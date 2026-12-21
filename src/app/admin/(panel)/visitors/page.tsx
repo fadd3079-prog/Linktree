@@ -1,9 +1,9 @@
-import dynamic from "next/dynamic";
+import loadDynamic from "next/dynamic";
 import { Activity, Eye, MousePointerClick, Percent } from "lucide-react";
 import type { VisitorEvent } from "@/components/admin/visitors-table";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const VisitorSummaryCharts = dynamic(
+const VisitorSummaryCharts = loadDynamic(
   () => import("@/components/admin/visitor-summary-charts").then((m) => m.VisitorSummaryCharts),
   {
     loading: () => (
@@ -15,7 +15,7 @@ const VisitorSummaryCharts = dynamic(
   },
 );
 
-const VisitorsTable = dynamic(
+const VisitorsTable = loadDynamic(
   () => import("@/components/admin/visitors-table").then((m) => m.VisitorsTable),
   {
     loading: () => <Skeleton className="h-[360px] rounded-[var(--lt-radius-surface)]" />,
