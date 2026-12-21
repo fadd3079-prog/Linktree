@@ -98,7 +98,7 @@ function LinkForm({
     try {
       await onSave(values);
     } catch {
-      toast.error("Failed to save link.");
+      toast.error("Couldn't save link");
     }
   }
 
@@ -228,10 +228,14 @@ function SortableRow({
   async function toggle(field: "on" | "featured", value: boolean) {
     try {
       await toggleLink(link._id, field, value);
-      toast.success("Link updated.");
+      if (field === "on") {
+        toast.success(value ? "Link enabled" : "Link hidden");
+      } else {
+        toast.success(value ? "Marked as featured" : "Removed from featured");
+      }
       router.refresh();
     } catch {
-      toast.error("Failed to update link.");
+      toast.error("Couldn't update link");
     }
   }
 
@@ -394,18 +398,18 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
     setLinks(next);
     try {
       await reorderLinks(next.map((l) => l._id));
-      toast.success("Order saved.");
+      toast.success("Order updated");
       router.refresh();
     } catch {
       setLinks(previous);
-      toast.error("Failed to save order.");
+      toast.error("Couldn't save order");
     }
   }
 
   async function save(values: LinkInput, id?: string) {
     if (id) await updateLink(id, values);
     else await createLink(values);
-    toast.success(id ? "Link updated." : "Link created.");
+    toast.success(id ? "Changes saved" : "Link added");
   }
 
   return (
@@ -555,10 +559,10 @@ export function LinksManager({ initialLinks }: { initialLinks: LinkRow[] }) {
                 startTransition(async () => {
                   try {
                     await deleteLink(target._id);
-                    toast.success("Link deleted.");
+                    toast.success("Link deleted");
                     router.refresh();
                   } catch {
-                    toast.error("Failed to delete link.");
+                    toast.error("Couldn't delete link");
                   }
                 });
               }}

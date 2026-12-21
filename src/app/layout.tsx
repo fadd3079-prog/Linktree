@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
-import { Toaster } from "sonner";
+import { AppToaster } from "@/components/app-toaster";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { siteUrl } from "@/lib/env";
@@ -44,13 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <ThemeProvider>
           <TooltipProvider>{children}</TooltipProvider>
-          <Toaster
-            richColors
-            position="top-center"
-            toastOptions={{
-              className: "!rounded-[12px] !border-[var(--lt-border-subtle)] !backdrop-blur-xl",
-            }}
-          />
+          <AppToaster />
         </ThemeProvider>
       </body>
     </html>

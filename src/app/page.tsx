@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { LinkCards, SocialIcons } from "@/components/public/link-list";
+import { MotionShell } from "@/components/public/motion-shell";
+import { Reveal } from "@/components/public/reveal";
 import { VisitTracker } from "@/components/public/visit-tracker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getPublicLinks } from "@/features/links/queries";
@@ -31,6 +33,8 @@ export default async function HomePage() {
   const groups = groupByCategory(rest);
   const currentYear = new Date().getFullYear();
 
+  let runningOffset = 0;
+
   return (
     <main className="linktree-canvas flex justify-center">
       <VisitTracker />
@@ -43,100 +47,112 @@ export default async function HomePage() {
         </defs>
       </svg>
 
-      <div className="flex min-h-screen w-full max-w-[580px] flex-col items-center justify-between px-4 pt-6 pb-10 text-center">
-        <div className="w-full">
-          <div className="mb-1 flex w-full justify-end">
-            <ThemeToggle size={34} />
+      <MotionShell>
+        <div className="flex min-h-screen w-full max-w-[580px] flex-col items-center justify-between px-4 pt-6 pb-10 text-center">
+          <div className="w-full">
+            <div className="mb-1 flex w-full justify-end">
+              <ThemeToggle size={34} />
+            </div>
+
+            <header className="mt-3 mb-2.5 flex flex-col items-center md:mt-8">
+              <Reveal immediate>
+                <div className="relative mb-3.5 size-[88px]">
+                  <div className="linktree-avatar-wrap relative flex size-full items-center justify-center">
+                    <div className="linktree-hex-clip absolute inset-0 bg-[var(--lt-bg-primary)]" />
+                    <div className="linktree-hex-clip absolute inset-[3px] bg-[var(--lt-bg-primary)]" />
+                    <Image
+                      src="/avatar.png"
+                      alt="Mufaddhol"
+                      width={82}
+                      height={82}
+                      priority
+                      fetchPriority="high"
+                      className="linktree-hex-clip relative size-[82px] object-cover"
+                    />
+                  </div>
+                </div>
+              </Reveal>
+
+              <Reveal immediate delay={0.04}>
+                <div className="flex flex-col items-center">
+                  <h1 className="linktree-name-gradient inline-block text-[24px] leading-[1.2] font-extrabold tracking-[-0.6px] md:text-[28px]">
+                    Mufaddhol
+                  </h1>
+                  <p className="mt-1 text-[13px] font-medium tracking-[-0.1px] md:text-[14px]">
+                    <a
+                      href="https://faddgraphics.my.id"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--lt-text-secondary)] opacity-85 transition hover:text-[var(--lt-text-primary)] hover:opacity-100"
+                    >
+                      @fadd.graphics
+                    </a>
+                  </p>
+                </div>
+              </Reveal>
+
+              <Reveal delay={0.08}>
+                <div className="mx-auto mt-1 flex max-w-[460px] flex-col items-center">
+                  <p className="px-2 text-[14px] leading-[20px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:px-4 md:text-[16px] md:leading-[24px]">
+                    Design, Creative Media &amp; Tech
+                  </p>
+                  <p className="mt-1 mb-3 px-3 text-[12.5px] leading-[18px] font-normal tracking-[-0.1px] text-[var(--lt-text-secondary)] md:text-[13.5px] md:leading-[19px]">
+                    Portfolio • Business Inquiries • Products
+                  </p>
+                </div>
+              </Reveal>
+            </header>
+
+            <section className="mx-auto w-full max-w-[480px]" aria-label="Links">
+              {loadError ? (
+                <div className="linktree-card mx-1.5 rounded-[12px] p-6 text-center">
+                  <p className="text-[14.5px] font-semibold text-[var(--lt-text-primary)]">
+                    Links unavailable.
+                  </p>
+                </div>
+              ) : links.length === 0 ? (
+                <div className="linktree-card mx-1.5 rounded-[12px] p-6 text-center">
+                  <p className="text-[14px] font-medium text-[var(--lt-text-secondary)]">
+                    No links yet.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <SocialIcons links={social} />
+                  {groups.map(([category, items]) => {
+                    const baseDelay = Math.min(0.16 + runningOffset * 0.035, 0.5);
+                    runningOffset += items.length;
+                    return (
+                      <div key={category} className="flex w-full flex-col pt-1 pb-2">
+                        <Reveal delay={Math.max(baseDelay - 0.02, 0.12)}>
+                          <h2 className="mx-2 mt-2.5 mb-[5px] text-left text-[12px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:mx-2.5 md:mt-3 md:mb-1.5 md:text-[13px]">
+                            {category}
+                          </h2>
+                        </Reveal>
+                        <LinkCards links={items} baseDelay={baseDelay} />
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </section>
           </div>
 
-          <header className="mt-3 mb-2.5 flex flex-col items-center md:mt-8">
-            <div className="relative mb-3.5 size-[88px]">
-              <div className="linktree-avatar-wrap relative flex size-full items-center justify-center">
-                <div className="linktree-hex-clip absolute inset-0 bg-[var(--lt-bg-primary)]" />
-                <div className="linktree-hex-clip absolute inset-[3px] bg-[var(--lt-bg-primary)]" />
-                <Image
-                  src="/avatar.png"
-                  alt="Mufaddhol"
-                  width={82}
-                  height={82}
-                  priority
-                  className="linktree-hex-clip relative size-[82px] object-cover"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center">
-              <h1 className="linktree-name-gradient inline-block text-[24px] leading-[1.2] font-extrabold tracking-[-0.6px] md:text-[28px]">
+          <footer className="mt-8 mb-3">
+            <p className="text-[12px] leading-[22px] font-normal tracking-[-0.1px] text-[var(--lt-text-tertiary)] md:text-[13px]">
+              © {currentYear} Fadd Graphics. All rights reserved.{" "}
+              <a
+                href="https://faddgraphics.my.id"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-[var(--lt-text-secondary)] opacity-85 transition hover:text-[var(--lt-text-primary)] hover:opacity-100"
+              >
                 Mufaddhol
-              </h1>
-              <p className="mt-1 text-[13px] font-medium tracking-[-0.1px] md:text-[14px]">
-                <a
-                  href="https://faddgraphics.my.id"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[var(--lt-text-secondary)] opacity-85 transition hover:text-[var(--lt-text-primary)] hover:opacity-100"
-                >
-                  @fadd.graphics
-                </a>
-              </p>
-            </div>
-
-            <div className="mx-auto mt-1 flex max-w-[460px] flex-col items-center">
-              <p className="px-2 text-[14px] leading-[20px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:px-4 md:text-[16px] md:leading-[24px]">
-                Design, Creative Media &amp; Tech
-              </p>
-              <p className="mt-1 mb-3 px-3 text-[12.5px] leading-[18px] font-normal tracking-[-0.1px] text-[var(--lt-text-secondary)] md:text-[13.5px] md:leading-[19px]">
-                Portfolio • Business Inquiries • Products
-              </p>
-            </div>
-          </header>
-
-          <section className="mx-auto w-full max-w-[480px]" aria-label="Daftar tautan">
-            {loadError ? (
-              <div className="linktree-card mx-1.5 rounded-[12px] p-6 text-center">
-                <p className="text-[14.5px] font-semibold text-[var(--lt-text-primary)]">
-                  Tautan sedang tidak bisa dimuat.
-                </p>
-                <p className="mt-1 text-[12.5px] text-[var(--lt-text-secondary)]">
-                  Periksa koneksi database atau coba muat ulang beberapa saat lagi.
-                </p>
-              </div>
-            ) : links.length === 0 ? (
-              <div className="linktree-card mx-1.5 rounded-[12px] p-6 text-center">
-                <p className="text-[14px] font-medium text-[var(--lt-text-secondary)]">
-                  Belum ada tautan yang diterbitkan.
-                </p>
-              </div>
-            ) : (
-              <>
-                <SocialIcons links={social} />
-                {groups.map(([category, items]) => (
-                  <div key={category} className="flex w-full flex-col pt-1 pb-2">
-                    <h2 className="mx-2 mt-2.5 mb-[5px] text-left text-[12px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)] md:mx-2.5 md:mt-3 md:mb-1.5 md:text-[13px]">
-                      {category}
-                    </h2>
-                    <LinkCards links={items} />
-                  </div>
-                ))}
-              </>
-            )}
-          </section>
+              </a>
+            </p>
+          </footer>
         </div>
-
-        <footer className="mt-8 mb-3">
-          <p className="text-[12px] leading-[22px] font-normal tracking-[-0.1px] text-[var(--lt-text-tertiary)] md:text-[13px]">
-            © {currentYear} Fadd Graphics. All rights reserved.{" "}
-            <a
-              href="https://faddgraphics.my.id"
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-[var(--lt-text-secondary)] opacity-85 transition hover:text-[var(--lt-text-primary)] hover:opacity-100"
-            >
-              Mufaddhol
-            </a>
-          </p>
-        </footer>
-      </div>
+      </MotionShell>
     </main>
   );
 }

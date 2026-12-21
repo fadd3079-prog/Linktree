@@ -1,6 +1,26 @@
+import dynamic from "next/dynamic";
 import { Activity, Eye, MousePointerClick, Percent } from "lucide-react";
-import { VisitorSummaryCharts } from "@/components/admin/visitor-summary-charts";
-import { VisitorsTable, type VisitorEvent } from "@/components/admin/visitors-table";
+import type { VisitorEvent } from "@/components/admin/visitors-table";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const VisitorSummaryCharts = dynamic(
+  () => import("@/components/admin/visitor-summary-charts").then((m) => m.VisitorSummaryCharts),
+  {
+    loading: () => (
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-[290px] rounded-[var(--lt-radius-surface)]" />
+        <Skeleton className="h-[290px] rounded-[var(--lt-radius-surface)]" />
+      </div>
+    ),
+  },
+);
+
+const VisitorsTable = dynamic(
+  () => import("@/components/admin/visitors-table").then((m) => m.VisitorsTable),
+  {
+    loading: () => <Skeleton className="h-[360px] rounded-[var(--lt-radius-surface)]" />,
+  },
+);
 import { formatNumber, formatPercent } from "@/lib/analytics/utils";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";

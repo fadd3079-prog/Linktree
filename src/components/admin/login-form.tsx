@@ -81,10 +81,10 @@ export function LoginForm() {
       await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/auth/callback?next=/admin/reset-password`,
       });
-      toast.success("If the email exists, a reset link has been sent.");
+      toast.success("Reset link sent");
       setMode("login");
     } catch {
-      toast.error("Failed to send reset link.");
+      toast.error("Couldn't send reset link");
     } finally {
       setBusy(false);
     }

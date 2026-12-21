@@ -31,10 +31,10 @@ export function ResetPasswordForm() {
     const supabase = createClient();
     const { error } = await supabase.auth.updateUser({ password: values.password });
     if (error) {
-      toast.error("Failed to update password. Request a new link.");
+      toast.error("Couldn't update password");
       return;
     }
-    toast.success("Password updated.");
+    toast.success("Password updated");
     router.replace("/admin");
     router.refresh();
   }

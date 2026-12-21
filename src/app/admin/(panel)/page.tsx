@@ -1,6 +1,23 @@
+import dynamic from "next/dynamic";
 import { CalendarDays, Link2, MousePointerClick, Users } from "lucide-react";
-import { DashboardCharts } from "@/components/admin/dashboard-charts";
 import { DateRangeFilter } from "@/components/admin/date-range-filter";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const DashboardCharts = dynamic(
+  () => import("@/components/admin/dashboard-charts").then((m) => m.DashboardCharts),
+  {
+    loading: () => (
+      <div className="space-y-4">
+        <Skeleton className="h-[300px] w-full rounded-[var(--lt-radius-surface)]" />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Skeleton className="h-[320px] rounded-[var(--lt-radius-surface)]" />
+          <Skeleton className="h-[320px] rounded-[var(--lt-radius-surface)]" />
+          <Skeleton className="h-[320px] rounded-[var(--lt-radius-surface)]" />
+        </div>
+      </div>
+    ),
+  },
+);
 import {
   Table,
   TableBody,

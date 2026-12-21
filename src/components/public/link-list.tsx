@@ -1,9 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import { m } from "motion/react";
 import type { LinkRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { getVisitAttribution } from "@/components/public/visit-tracker";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 function track(link: LinkRow) {
   const attr = getVisitAttribution();
@@ -30,7 +33,7 @@ function track(link: LinkRow) {
       }).catch(() => {});
     }
   } catch {
-    // Non-blocking: navigasi ke URL tujuan tidak pernah tertahan.
+    // Non-blocking: navigation to destination URL is never delayed.
   }
 }
 
@@ -54,12 +57,16 @@ export function SocialIcons({ links }: { links: LinkRow[] }) {
   if (!links.length) return null;
   return (
     <nav
-      aria-label="Media sosial"
+      aria-label="Social links"
       className="flex flex-wrap items-center justify-center gap-3 pt-1.5 pb-3"
     >
-      {links.map((link) => (
-        <a
+      {links.map((link, index) => (
+        <m.a
           key={link._id}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.1 + index * 0.04, ease: EASE }}
+          whileTap={{ scale: 0.95 }}
           href={link.url}
           target={link.url.startsWith("mailto:") || link.url.startsWith("tel:") ? undefined : "_blank"}
           rel="noreferrer"
@@ -75,21 +82,29 @@ export function SocialIcons({ links }: { links: LinkRow[] }) {
             height={18}
             className="linktree-icon-adapt block size-4 md:size-[18px]"
           />
-        </a>
+        </m.a>
       ))}
     </nav>
   );
 }
 
-export function LinkCards({ links }: { links: LinkRow[] }) {
+export function LinkCards({ links, baseDelay = 0.16 }: { links: LinkRow[]; baseDelay?: number }) {
   return (
     <div className="flex flex-col">
-      {links.map((link) => {
+      {links.map((link, index) => {
         const isExternal = !link.url.startsWith("mailto:") && !link.url.startsWith("tel:");
         const hasSubtitle = Boolean(link.subtitle && link.subtitle.trim().length > 0);
         return (
-          <a
+          <m.a
             key={link._id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.36,
+              delay: Math.min(baseDelay + index * 0.04, 0.56),
+              ease: EASE,
+            }}
+            whileTap={{ scale: 0.988 }}
             href={link.url}
             target={isExternal ? "_blank" : undefined}
             rel={isExternal ? "noreferrer" : undefined}
@@ -163,7 +178,7 @@ export function LinkCards({ links }: { links: LinkRow[] }) {
             >
               <DiagonalArrow />
             </div>
-          </a>
+          </m.a>
         );
       })}
     </div>
