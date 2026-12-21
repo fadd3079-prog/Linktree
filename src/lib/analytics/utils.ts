@@ -53,9 +53,13 @@ export function formatShortDateId(isoDate: string): string {
   }).format(date);
 }
 
+export const formatNumber = (value: number): string => new Intl.NumberFormat("en-US").format(value);
+
 export function formatNumberId(value: number): string {
   return new Intl.NumberFormat("id-ID").format(value);
 }
+
+export const formatPercent = (value: number): string => value.toLocaleString("en-US", { maximumFractionDigits: 1 }) + "%";
 
 export function formatPercentId(value: number): string {
   return `${value.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
@@ -77,7 +81,7 @@ export function normalizeBrowserLabel(rawBrowser: string | null | undefined, use
 
   const key = (rawBrowser ?? "").trim().toLowerCase();
   if (!key || key === "other" || key === "unknown" || key === "tidak diketahui") {
-    return "Tidak diketahui";
+    return "Unknown";
   }
   if (key === "gsa" || key === "google search app" || key === "google app") return "Google App";
   if (key === "chrome webview" || key === "android webview" || key === "webview") return "Android WebView";
@@ -105,7 +109,7 @@ export function normalizeOsLabel(rawOs: string | null | undefined): string {
   const value = (rawOs ?? "").trim();
   const key = value.toLowerCase();
   if (!key || key === "unknown" || key === "other" || key === "tidak diketahui") {
-    return "Tidak diketahui";
+    return "Unknown";
   }
   if (key === "mac os" || key === "macos" || key === "macintosh") return "macOS";
   if (key === "ios") return "iOS";
@@ -119,7 +123,7 @@ export function normalizeDeviceLabel(rawDevice: string | null | undefined): stri
   if (key === "mobile") return "Mobile";
   if (key === "tablet") return "Tablet";
   if (key === "desktop") return "Desktop";
-  return "Tidak diketahui";
+  return "Unknown";
 }
 
 export type GroupedBreakdownItem = {
@@ -132,7 +136,7 @@ export type GroupedBreakdownItem = {
 
 /**
  * Gabungkan item breakdown (mis. 14 browser) menjadi maksimal `maxItems` slice utama
- * + satu slice "Lainnya" untuk item kecil agar donut chart & legend tidak overflow.
+ * + satu slice "Other" untuk item kecil agar donut chart & legend tidak overflow.
  */
 export function groupBreakdownWithOther(
   items: { name: string; value: number }[],
@@ -164,7 +168,7 @@ export function groupBreakdownWithOther(
 
   for (const item of sorted) {
     const pct = (item.value / total) * 100;
-    const isUnknown = item.name === "Tidak diketahui";
+    const isUnknown = item.name === "Unknown";
     if (!isUnknown && primary.length < maxItems && pct >= minPct) {
       primary.push({ name: item.name, value: item.value, pct });
     } else if (isUnknown && primary.length < maxItems) {
@@ -179,7 +183,7 @@ export function groupBreakdownWithOther(
   } else if (overflow.length > 1) {
     const otherValue = overflow.reduce((sum, i) => sum + i.value, 0);
     primary.push({
-      name: "Lainnya",
+      name: "Other",
       value: otherValue,
       pct: (otherValue / total) * 100,
       isOther: true,
@@ -189,3 +193,8 @@ export function groupBreakdownWithOther(
 
   return { items: primary, total };
 }
+
+
+export const formatShortDate = (isoDate: string): string => { const m=isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return isoDate; return new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"2-digit",month:"short"}).format(new Date(Date.UTC(+m[1],+m[2]-1,+m[3]))); };
+
+export function shortDayLabel(day: string): string { const map: Record<string,string>={Senin:"Mon",Selasa:"Tue",Rabu:"Wed",Kamis:"Thu",Jumat:"Fri",Sabtu:"Sat",Minggu:"Sun"}; return map[day] ?? day.slice(0,3); }

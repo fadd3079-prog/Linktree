@@ -6,12 +6,12 @@ import type { ClickLog, DashboardStats } from "@/lib/types";
 export type RangeKey = "today" | "7d" | "30d" | "90d" | "all" | "custom";
 
 export const RANGE_LABELS: Record<RangeKey, string> = {
-  today: "Hari ini",
-  "7d": "7 hari",
-  "30d": "30 hari",
-  "90d": "90 hari",
-  all: "Semua",
-  custom: "Kustom",
+  today: "Today",
+  "7d": "7 days",
+  "30d": "30 days",
+  "90d": "90 days",
+  all: "All",
+  custom: "Custom",
 };
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -86,7 +86,7 @@ export async function getDashboardStats(
     p_to: bounds.to,
     p_include_bots: includeBots,
   });
-  if (error) throw new Error(`Gagal memuat statistik: ${error.message}`);
+  if (error) throw new Error(`Could not load stats: ${error.message}`);
 
   const stats = data as DashboardStats;
 
@@ -127,7 +127,7 @@ export async function getClickLogs(limit = 1000): Promise<ClickLog[]> {
     )
     .order("timestamp", { ascending: false })
     .limit(limit);
-  if (error) throw new Error(`Gagal memuat log klik: ${error.message}`);
+  if (error) throw new Error(`Could not load logs: ${error.message}`);
   return (data ?? []).map((row) => ({
     ...row,
     time_wib: formatWibDateTime(row.timestamp),
