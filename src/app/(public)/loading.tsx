@@ -3,17 +3,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function HomeLoading() {
   return (
     <main className="linktree-canvas flex justify-center" aria-busy="true" aria-label="Loading profile">
-      <div className="flex min-h-screen w-full max-w-[580px] flex-col items-center px-4 pt-6 pb-10">
-        <div className="mb-1 flex w-full justify-end">
+      <div className="relative flex min-h-screen w-full max-w-[580px] flex-col items-center px-4 pt-0 pb-10">
+        <div className="absolute top-4 right-4 z-30">
           <Skeleton className="size-[34px] rounded-[8px]" />
         </div>
 
-        <div className="mt-3 mb-2.5 flex flex-col items-center md:mt-8">
-          <Skeleton className="mb-3.5 size-[88px] rounded-[24px]" />
-          <Skeleton className="h-7 w-36" />
-          <Skeleton className="mt-1.5 h-4 w-28" />
-          <Skeleton className="mt-3 h-4 w-56" />
-          <Skeleton className="mt-1.5 mb-3 h-3.5 w-60" />
+        <div className="mb-4 flex w-full max-w-[480px] flex-col items-center">
+          <Skeleton className="h-14 w-[24px] rounded-none sm:h-16 sm:w-[26px]" />
+          <Skeleton className="-mt-[2px] h-[28px] w-[36px] rounded-[6px] sm:w-[38px]" />
+          <Skeleton
+            style={{ borderRadius: "4.84% / 7.6%" }}
+            className="-mt-[9px] aspect-[1280/816] w-full"
+          />
         </div>
 
         <div className="mx-auto min-h-[70vh] w-full max-w-[480px]">

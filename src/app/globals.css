@@ -71,6 +71,8 @@
   --lt-text-tertiary: #6e6e73;
   --lt-name-gradient: linear-gradient(135deg, #0284c7 0%, #4f46e5 50%, #db2777 100%);
   --lt-avatar-shadow: rgba(0, 0, 0, 0.08);
+  --lt-id-shadow: rgba(15, 23, 42, 0.24);
+  --lt-id-shadow-tight: rgba(15, 23, 42, 0.14);
   --lt-img-filter: invert(0);
   --lt-focus: #0284c7;
 
@@ -163,6 +165,8 @@
   --lt-text-tertiary: #8e8e93;
   --lt-name-gradient: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #f472b6 100%);
   --lt-avatar-shadow: rgba(0, 0, 0, 0.45);
+  --lt-id-shadow: rgba(0, 0, 0, 0.62);
+  --lt-id-shadow-tight: rgba(0, 0, 0, 0.42);
   --lt-img-filter: invert(1);
   --lt-focus: #38bdf8;
 
@@ -304,10 +308,6 @@
 
 .linktree-avatar-wrap {
   filter: drop-shadow(0px 2px 6px var(--lt-avatar-shadow));
-}
-
-.linktree-hex-clip {
-  clip-path: url(#linktree-hex);
 }
 
 .linktree-card {
