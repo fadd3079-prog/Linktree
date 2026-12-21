@@ -9,11 +9,11 @@ export default function HomeLoading() {
         </div>
 
         <div className="mb-4 flex w-full max-w-[480px] flex-col items-center">
-          <Skeleton className="h-14 w-[24px] rounded-none sm:h-16 sm:w-[26px]" />
-          <Skeleton className="-mt-[2px] h-[28px] w-[36px] rounded-[6px] sm:w-[38px]" />
+          <Skeleton className="h-[66px] w-[24px] rounded-none sm:w-[26px]" />
+          <Skeleton className="-mt-[6px] h-[28px] w-[36px] rounded-[6px] sm:w-[38px]" />
           <Skeleton
             style={{ borderRadius: "4.84% / 7.6%" }}
-            className="-mt-[9px] aspect-[1280/816] w-full"
+            className="-mt-[6px] aspect-[1280/816] w-full"
           />
         </div>
 
