@@ -13,11 +13,13 @@ export default function Loading() {
           <Skeleton className="size-10 rounded-full" />
           <Skeleton className="size-10 rounded-full" />
         </div>
-        <div className="mt-8 w-full max-w-[480px] space-y-2.5">
-          <Skeleton className="h-[52px] w-full rounded-[12px]" />
-          <Skeleton className="h-[52px] w-full rounded-[12px]" />
-          <Skeleton className="h-[68px] w-full rounded-[12px]" />
-          <Skeleton className="h-[52px] w-full rounded-[12px]" />
+        <div className="mt-8 min-h-[120vh] w-full max-w-[480px] space-y-2.5">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <Skeleton
+              key={i}
+              className={`${i === 2 ? "h-[68px]" : "h-[52px]"} w-full rounded-[12px]`}
+            />
+          ))}
         </div>
       </div>
     </main>

@@ -111,7 +111,7 @@ export default async function HomePage() {
               </Reveal>
             </header>
 
-            <section className="mx-auto w-full max-w-[480px]" aria-label="Links">
+            <section className="mx-auto min-h-[70vh] w-full max-w-[480px]" aria-label="Links">
               {loadError ? (
                 <div className="linktree-card mx-1.5 rounded-[12px] p-6 text-center">
                   <p className="text-[14.5px] font-semibold text-[var(--lt-text-primary)]">
