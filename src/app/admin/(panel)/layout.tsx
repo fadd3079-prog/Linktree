@@ -33,26 +33,31 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
         <div className="mt-auto pt-4">
           <Separator className="mb-3 bg-[var(--lt-border-subtle)]" />
-          <div className="grid grid-cols-[repeat(auto-fill,2.5rem)] gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/"
               target="_blank"
               rel="noreferrer"
               title="View site"
               aria-label="View site"
-              className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]"
+              className="app-control inline-flex h-11 min-w-[100px] flex-1 items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]"
             >
-              <ExternalLink className="size-4" aria-hidden="true" />
+              <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+              <span>View site</span>
             </Link>
-            <ThemeToggle size={40} />
-            <form action={logout}>
+            <ThemeToggle
+              showLabel
+              className="h-11 min-w-[88px] flex-1 rounded-[var(--lt-radius-control)] border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)] px-3 text-[13px] font-medium text-[var(--lt-text-secondary)] shadow-none hover:scale-100 hover:border-[var(--lt-border-hover)] hover:bg-[var(--lt-surface-control-hover)] hover:text-[var(--lt-text-primary)]"
+            />
+            <form action={logout} className="min-w-[100px] flex-1">
               <button
                 type="submit"
                 title="Sign out"
                 aria-label="Sign out"
-                className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)] hover:text-destructive"
+                className="app-control inline-flex h-11 w-full items-center justify-center gap-2 px-3 text-[13px] font-medium whitespace-nowrap text-[var(--lt-text-secondary)] hover:text-destructive"
               >
-                <LogOut className="size-4" aria-hidden="true" />
+                <LogOut className="size-4 shrink-0" aria-hidden="true" />
+                <span>Sign out</span>
               </button>
             </form>
           </div>
@@ -67,24 +72,27 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               Fadd Graphics
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <Link
               href="/"
               target="_blank"
               rel="noreferrer"
               title="View site"
               aria-label="View site"
-              className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)]"
+              className="app-control flex size-11 items-center justify-center text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]"
             >
               <ExternalLink className="size-4" aria-hidden="true" />
             </Link>
-            <ThemeToggle size={40} />
+            <ThemeToggle
+              size={44}
+              className="rounded-[var(--lt-radius-control)] border-[var(--lt-border-subtle)] bg-[var(--lt-surface-control)] shadow-none hover:scale-100 hover:border-[var(--lt-border-hover)] hover:bg-[var(--lt-surface-control-hover)]"
+            />
             <form action={logout}>
               <button
                 type="submit"
                 title="Sign out"
                 aria-label="Sign out"
-                className="app-control flex size-10 items-center justify-center text-[var(--lt-text-secondary)] hover:text-destructive"
+                className="app-control flex size-11 items-center justify-center text-[var(--lt-text-secondary)] hover:text-destructive"
               >
                 <LogOut className="size-4" aria-hidden="true" />
               </button>
