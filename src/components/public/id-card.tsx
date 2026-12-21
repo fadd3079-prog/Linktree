@@ -1,418 +1,532 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
-import {
-  animate,
-  m,
-  useMotionTemplate,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-} from "motion/react";
 
-const TILT_SPRING = { stiffness: 220, damping: 24, mass: 0.6 };
+/*
+ * Hanging ID card with a two-strap lanyard.
+ *
+ * Physics: position-based Verlet integration (Jakobsen method). Each strap is a
+ * chain of particles hung from an anchor above the page; both chains share one
+ * end particle (the swivel ring). The card is a rigid rod from the ring to its
+ * centre of mass, so it swings as a real pendulum around the ring.
+ *
+ * Rendering: one requestAnimationFrame loop writes the SVG strap paths, metal
+ * hardware, and card transform in the same frame, so the straps, ring, clip,
+ * and card can never drift apart. The loop sleeps once everything is at rest.
+ */
 
-/** Rest distance (px) from top viewport strap anchor to swivel ring center. */
-const STRAP_REST = 66;
-/** Rubber-band drag limits (px). */
-const MAX_X_DESKTOP = 145;
-const MAX_Y_DOWN = 145;
-const MAX_Y_UP = 28;
+type Vec = { x: number; y: number };
+type Particle = Vec & { px: number; py: number; inv: number; g: number };
 
-/** Rounded corner ratio measured from public/idCard.webp (62px / 1280px, 62px / 816px). */
+/** Header-local coordinates: origin at the header's top centre, y grows down. */
+const RING_Y = 92;
+const CLIP_DROP = 22;
+const CARD_TOP = RING_Y + CLIP_DROP;
+const ANCHOR_X = 60;
+const ANCHOR_Y = -110;
+const SEGMENTS = 12;
+const SEG_LEN = Math.hypot(ANCHOR_X, RING_Y - ANCHOR_Y) / SEGMENTS;
+
+const STRAP_W = 12;
+const CAP_DEPTH = 13;
+const STRAP_GAP = 4.5;
+const CARD_RATIO = 816 / 1280;
+
+const STEP = 1 / 120;
+const ITERATIONS = 10;
+const GRAVITY = 4200;
+const DAMPING = 0.99;
+const DRAG_DAMPING = 0.94;
+const MAX_STRETCH = 0.14;
+const MAX_SWING = (65 * Math.PI) / 180;
+
+const STRAP_TEXT = "FADD GRAPHICS  •  ".repeat(6);
 const CARD_RADIUS_STYLE = { borderRadius: "4.84% / 7.6%" } as const;
 
-function rubberBand(value: number, limit: number): number {
-  return limit * Math.tanh(value / limit);
-}
-
-function clamp(value: number, min: number, max: number): number {
+function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+function rubberBand(value: number, limit: number) {
+  return limit * Math.tanh(value / limit);
+}
+
+function restRope(side: -1 | 1): Vec[] {
+  const points: Vec[] = [];
+  for (let i = 0; i <= SEGMENTS; i++) {
+    const t = i / SEGMENTS;
+    points.push({ x: side * ANCHOR_X * (1 - t), y: ANCHOR_Y + (RING_Y - ANCHOR_Y) * t });
+  }
+  return points;
+}
+
+/** Catmull-Rom spline through the points, emitted as cubic Bezier segments. */
+function smoothPath(points: Vec[]) {
+  let d = `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2] ?? p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 /**
- * Interactive landscape ID card header hanging from a viewport-anchored lanyard.
- * Uses pure MotionValue pointer/spring kinematics (0 extra bundle weight):
- * - Draggable with mouse and touch; swings back with damped pendulum physics.
- * - Strap pivots and stretches dynamically to stay locked to the swivel ring.
- * - 3D hover tilt, glossy sweep, and holographic sheen blend smoothly with drag.
- * - Serves only lightweight WebP/AVIF via next/image (never the 1 MB source SVG).
+ * Strap paths end side by side inside the crimp cap, which is aligned with
+ * the bisector of both straps. The right path runs bottom-up so its printed
+ * text continues around the loop like a real lanyard.
  */
+function strapGeometry(left: Vec[], right: Vec[]) {
+  const ring = left[SEGMENTS];
+  const a = left[SEGMENTS - 1];
+  const b = right[SEGMENTS - 1];
+  let dx = (a.x + b.x) / 2 - ring.x;
+  let dy = (a.y + b.y) / 2 - ring.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-3) {
+    dx = 0;
+    dy = -1;
+  } else {
+    dx /= len;
+    dy /= len;
+  }
+  const nx = -dy;
+  const ny = dx;
+  const baseX = ring.x + dx * CAP_DEPTH;
+  const baseY = ring.y + dy * CAP_DEPTH;
+  const leftPoints = left.slice(0, SEGMENTS - 1);
+  leftPoints.push({ x: baseX - nx * STRAP_GAP, y: baseY - ny * STRAP_GAP });
+  const rightPoints = right.slice(0, SEGMENTS - 1);
+  rightPoints.push({ x: baseX + nx * STRAP_GAP, y: baseY + ny * STRAP_GAP });
+  rightPoints.reverse();
+  return {
+    left: smoothPath(leftPoints),
+    right: smoothPath(rightPoints),
+    capDeg: (Math.atan2(dx, -dy) * 180) / Math.PI,
+  };
+}
+
+const REST_GEOMETRY = strapGeometry(restRope(-1), restRope(1));
+const REST_HARDWARE = `translate(0 ${RING_Y})`;
+
 export function IdCard() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const rigRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-  const [hovered, setHovered] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const strapLeftRef = useRef<SVGPathElement>(null);
+  const strapRightRef = useRef<SVGPathElement>(null);
+  const capRef = useRef<SVGGElement>(null);
+  const ringRef = useRef<SVGGElement>(null);
+  const clipRef = useRef<SVGGElement>(null);
 
-  // Drag displacement from resting position (in px) and pendulum swing (deg)
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const swing = useMotionValue(0);
-
-  // Pointer-relative glossy/tilt coordinates (0..1)
-  const rawHoverX = useMotionValue(0.5);
-  const rawHoverY = useMotionValue(0.5);
-  const hoverX = useSpring(rawHoverX, TILT_SPRING);
-  const hoverY = useSpring(rawHoverY, TILT_SPRING);
-  const sheenIntensity = useMotionValue(0);
-
-  const animsRef = useRef<Array<{ stop: () => void }>>([]);
-  const dragRef = useRef<{
-    pointerId: number;
-    startClientX: number;
-    startClientY: number;
-    startX: number;
-    startY: number;
-    lastClientX: number;
-    lastClientY: number;
-    lastTime: number;
-    vx: number;
-    vy: number;
-    maxX: number;
-  } | null>(null);
-
-  function stopAnimations() {
-    for (const ctrl of animsRef.current) ctrl.stop();
-    animsRef.current = [];
-  }
-
-  // Gentle arrival swing (never fades opacity to 0 so LCP paints instantly)
   useEffect(() => {
-    if (reduce) return;
-    swing.set(-2.6);
-    y.set(-6);
-    const sAnim = animate(swing, 0, {
-      type: "spring",
-      stiffness: 115,
-      damping: 8,
-      mass: 1.05,
-    });
-    const yAnim = animate(y, 0, {
-      type: "spring",
-      stiffness: 190,
-      damping: 14,
-      mass: 0.9,
-    });
-    animsRef.current = [sAnim, yAnim];
-    return () => stopAnimations();
-  }, [reduce, swing, y]);
-
-  // Exact strap trigonometry from fixed top anchor (0, 0) to swivel ring (x, STRAP_REST + y)
-  const strapRotate = useTransform([x, y], ([lx, ly]) => {
-    const dx = lx as number;
-    const dy = Math.max(22, STRAP_REST + (ly as number));
-    return -(Math.atan2(dx, dy) * 180) / Math.PI;
-  });
-
-
-
-  // Card total rotation combines pendulum swing with strap angle for realistic weight
-  const cardRotateZ = useTransform([strapRotate, swing], ([sr, sw]) => {
-    return (sr as number) * 0.48 + (sw as number);
-  });
-
-  // Swivel clip counter-rotates slightly so metal jaw stays visually aligned to strap
-  const clipRotate = useTransform([strapRotate, cardRotateZ], ([sr, cr]) => {
-    return ((sr as number) - (cr as number)) * 0.42;
-  });
-
-  // 3D tilt merges pointer hover and physical drag/swing angles
-  const rotateX = useTransform([hoverY, y], ([hy, ly]) => {
-    const fromHover = (0.5 - (hy as number)) * 15;
-    const fromDrag = clamp(-((ly as number) / 145) * 8, -8, 4);
-    return fromHover + fromDrag;
-  });
-  const rotateY = useTransform([hoverX, x, swing], ([hx, lx, sw]) => {
-    const fromHover = ((hx as number) - 0.5) * 19;
-    const fromDrag = clamp(((lx as number) / 145) * 9 + (sw as number) * 0.5, -12, 12);
-    return fromHover + fromDrag;
-  });
-
-  // Dynamic shadow shifts with both tilt and physical displacement
-  const shadowX = useTransform([hoverX, x], ([hx, lx]) => {
-    return (0.5 - (hx as number)) * 24 - (lx as number) * 0.14;
-  });
-  const shadowY = useTransform([hoverY, y], ([hy, ly]) => {
-    return 18 + (hy as number) * 10 + Math.max(0, (ly as number) * 0.16);
-  });
-  const shadowBlur = useTransform(y, (ly) => clamp(44 + ly * 0.18, 34, 68));
-  const cardShadow = useMotionTemplate`${shadowX}px ${shadowY}px ${shadowBlur}px -12px var(--lt-id-shadow), 0 8px 20px -8px var(--lt-id-shadow-tight)`;
-
-  // Combined glossy sheen coordinate reacts to both cursor hover and physical motion
-  const glossX = useTransform([hoverX, x, swing], ([hx, lx, sw]) => {
-    return -65 + (hx as number) * 180 + (lx as number) * 0.42 + (sw as number) * 2.4;
-  });
-  const holoX = useTransform([hoverX, x, swing], ([hx, lx, sw]) => {
-    return clamp((hx as number) * 100 + (lx as number) * 0.28 + (sw as number) * 1.4, -10, 110);
-  });
-  const holoY = useTransform([hoverY, y], ([hy, ly]) => {
-    return clamp((hy as number) * 100 + (ly as number) * 0.25, -10, 110);
-  });
-  const rimY = useTransform([hoverY, y], ([hy, ly]) => {
-    return -20 + (hy as number) * 40 + (ly as number) * 0.12;
-  });
-
-  const glossBackground = useMotionTemplate`linear-gradient(118deg, transparent ${glossX}%, rgba(255,255,255,0.06) calc(${glossX}% + 12%), rgba(255,255,255,0.30) calc(${glossX}% + 22%), rgba(255,255,255,0.08) calc(${glossX}% + 32%), transparent calc(${glossX}% + 44%))`;
-  const holoBackground = useMotionTemplate`radial-gradient(360px circle at ${holoX}% ${holoY}%, rgba(56,189,248,0.22), rgba(129,140,248,0.16) 36%, rgba(244,114,182,0.14) 58%, transparent 78%)`;
-  const rimBackground = useMotionTemplate`radial-gradient(280px circle at ${holoX}% ${rimY}%, rgba(255,255,255,0.34), transparent 72%)`;
-
-  // Smooth sheen visibility driven by hover, active drag, and release swing
-  const holoOpacity = useTransform(
-    [sheenIntensity, swing],
-    ([si, sw]) => clamp((si as number) + Math.abs(sw as number) * 0.06, 0, 0.95),
-  );
-  const glossOpacity = useTransform(
-    [sheenIntensity, swing],
-    ([si, sw]) => clamp((si as number) + Math.abs(sw as number) * 0.08, 0, 1),
-  );
-  const rimOpacity = useTransform(
-    [sheenIntensity, swing],
-    ([si, sw]) => clamp(((si as number) + Math.abs(sw as number) * 0.04) * 0.55, 0, 0.55),
-  );
-
-  function updateHoverCoords(event: React.PointerEvent<HTMLDivElement>) {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    rawHoverX.set(clamp((event.clientX - rect.left) / rect.width, 0, 1));
-    rawHoverY.set(clamp((event.clientY - rect.top) / rect.height, 0, 1));
-  }
-
-  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (reduce) return;
-    // Only primary mouse button or touch/pen
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-
-    stopAnimations();
-    event.currentTarget.setPointerCapture(event.pointerId);
-
-    const maxX = Math.min(MAX_X_DESKTOP, Math.max(76, window.innerWidth * 0.24));
-    dragRef.current = {
-      pointerId: event.pointerId,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      startX: x.get(),
-      startY: y.get(),
-      lastClientX: event.clientX,
-      lastClientY: event.clientY,
-      lastTime: performance.now(),
-      vx: 0,
-      vy: 0,
-      maxX,
+    const nodes = {
+      container: containerRef.current,
+      rig: rigRef.current,
+      card: cardRef.current,
+      strapLeft: strapLeftRef.current,
+      strapRight: strapRightRef.current,
+      cap: capRef.current,
+      ring: ringRef.current,
+      clip: clipRef.current,
     };
+    if (Object.values(nodes).some((node) => !node)) return;
+    const container = nodes.container as HTMLDivElement;
+    const rig = nodes.rig as HTMLDivElement;
+    const card = nodes.card as HTMLDivElement;
+    const strapLeft = nodes.strapLeft as SVGPathElement;
+    const strapRight = nodes.strapRight as SVGPathElement;
+    const cap = nodes.cap as SVGGElement;
+    const ring = nodes.ring as SVGGElement;
+    const clip = nodes.clip as SVGGElement;
 
-    setDragging(true);
-    updateHoverCoords(event);
-    animate(sheenIntensity, 1, { duration: 0.16 });
-  }
-
-  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (reduce) return;
-
-    const drag = dragRef.current;
-    if (drag && drag.pointerId === event.pointerId) {
-      const now = performance.now();
-      const dt = Math.max(8, now - drag.lastTime);
-      const instVx = ((event.clientX - drag.lastClientX) / dt) * 1000;
-      const instVy = ((event.clientY - drag.lastClientY) / dt) * 1000;
-
-      // Low-pass filtered velocity for smooth inertia and release momentum
-      drag.vx = drag.vx * 0.55 + clamp(instVx, -1800, 1800) * 0.45;
-      drag.vy = drag.vy * 0.55 + clamp(instVy, -1800, 1800) * 0.45;
-      drag.lastClientX = event.clientX;
-      drag.lastClientY = event.clientY;
-      drag.lastTime = now;
-
-      const rawDx = drag.startX + (event.clientX - drag.startClientX);
-      const rawDy = drag.startY + (event.clientY - drag.startClientY);
-      const nextX = rubberBand(rawDx, drag.maxX);
-      const nextY = rawDy >= 0 ? rubberBand(rawDy, MAX_Y_DOWN) : rubberBand(rawDy, MAX_Y_UP);
-
-      x.set(nextX);
-      y.set(nextY);
-      // Slight inertial lag swings bottom of card opposite the horizontal pull velocity
-      swing.set(clamp(-drag.vx * 0.011, -14, 14));
-      updateHoverCoords(event);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      card.style.cursor = "default";
       return;
     }
 
-    if (event.pointerType === "mouse") {
-      updateHoverCoords(event);
-    }
-  }
+    let width = container.clientWidth;
+    let cardH = width * CARD_RATIO;
+    let rodLen = CLIP_DROP + cardH / 2;
 
-  function finishDrag(event: React.PointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-
-    const { vx, vy } = drag;
-    dragRef.current = null;
-    setDragging(false);
-
-    // Damped spring return with real release velocity carry-over
-    const xAnim = animate(x, 0, {
-      type: "spring",
-      stiffness: 195,
-      damping: 11.5,
-      mass: 0.9,
-      velocity: vx * 0.72,
+    const makeParticle = (p: Vec, inv: number, g: number): Particle => ({
+      x: p.x,
+      y: p.y,
+      px: p.x,
+      py: p.y,
+      inv,
+      g,
     });
-    const yAnim = animate(y, 0, {
-      type: "spring",
-      stiffness: 220,
-      damping: 14,
-      mass: 0.85,
-      velocity: vy * 0.65,
-    });
-    const sAnim = animate(swing, 0, {
-      type: "spring",
-      stiffness: 125,
-      damping: 7.2,
-      mass: 1.15,
-      velocity: clamp(-vx * 0.14, -140, 140),
-    });
-    animsRef.current = [xAnim, yAnim, sAnim];
 
-    if (event.pointerType !== "mouse" || !hovered) {
-      rawHoverX.set(0.5);
-      rawHoverY.set(0.5);
-      animate(sheenIntensity, 0, { duration: 0.35 });
+    const pivot = makeParticle({ x: 0, y: RING_Y }, 0.35, 1);
+    const body = makeParticle({ x: 0, y: RING_Y + rodLen }, 0.25, 1);
+    const buildRope = (side: -1 | 1) =>
+      restRope(side).map((p, i) =>
+        i === SEGMENTS ? pivot : makeParticle(p, i === 0 ? 0 : 1, 0.4),
+      );
+    const left = buildRope(-1);
+    const right = buildRope(1);
+    const moving: Particle[] = [
+      ...left.slice(1, SEGMENTS),
+      ...right.slice(1, SEGMENTS),
+      pivot,
+      body,
+    ];
+
+    let stretch = 0;
+    let drag: {
+      id: number;
+      u: number;
+      v: number;
+      startX: number;
+      startY: number;
+      grabX: number;
+      grabY: number;
+      tx: number;
+      ty: number;
+    } | null = null;
+
+    const hover = { active: false, hx: 50, hy: 50 };
+    const view = { hx: 50, hy: 50, tiltX: 0, tiltY: 0, sheen: 0, lift: 0 };
+
+    let raf = 0;
+    let last = 0;
+    let acc = 0;
+    let calmFrames = 0;
+
+    function satisfy(a: Particle, b: Particle, len: number) {
+      const w = a.inv + b.inv;
+      if (!w) return;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1e-6;
+      const k = (dist - len) / (dist * w);
+      a.x += dx * k * a.inv;
+      a.y += dy * k * a.inv;
+      b.x -= dx * k * b.inv;
+      b.y -= dy * k * b.inv;
     }
-  }
 
-  function handlePointerEnter(event: React.PointerEvent<HTMLDivElement>) {
-    if (reduce || event.pointerType !== "mouse") return;
-    setHovered(true);
-    animate(sheenIntensity, 1, { duration: 0.22 });
-  }
-
-  function handlePointerLeave(event: React.PointerEvent<HTMLDivElement>) {
-    if (dragRef.current) return;
-    setHovered(false);
-    if (event.pointerType === "mouse") {
-      rawHoverX.set(0.5);
-      rawHoverY.set(0.5);
+    /** Fabric resists sharp folds: keep particles two links apart from collapsing. */
+    function resistBend(a: Particle, c: Particle, minLen: number) {
+      const dx = c.x - a.x;
+      const dy = c.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1e-6;
+      if (dist >= minLen) return;
+      const w = a.inv + c.inv;
+      if (!w) return;
+      const k = ((dist - minLen) / (dist * w)) * 0.25;
+      a.x += dx * k * a.inv;
+      a.y += dy * k * a.inv;
+      c.x -= dx * k * c.inv;
+      c.y -= dy * k * c.inv;
     }
-    animate(sheenIntensity, 0, { duration: 0.32 });
-  }
 
-  const cardElevated = dragging || hovered;
+    /** Long-range tether: the ring can never sit farther from an anchor than the full strap length. */
+    function tether(anchor: Particle, len: number) {
+      const dx = pivot.x - anchor.x;
+      const dy = pivot.y - anchor.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= len) return;
+      const k = len / dist;
+      pivot.x = anchor.x + dx * k;
+      pivot.y = anchor.y + dy * k;
+    }
 
-  // Two-sided V lanyard: fixed anchors above viewport -> clip point following card drag.
-  const ropeLeft = useTransform([x, y], ([lx, ly]) => {
-    const cx = 240 + (lx as number);
-    const cy = 118 + (ly as number);
-    const sag = 14 + Math.max(0, -(ly as number)) * 0.08;
-    return `M 70 -30 Q ${(70 + cx) / 2 - 10} ${(cy - 30) / 2 + sag} ${cx} ${cy}`;
-  });
-  const ropeRight = useTransform([x, y], ([lx, ly]) => {
-    const cx = 240 + (lx as number);
-    const cy = 118 + (ly as number);
-    const sag = 14 + Math.max(0, -(ly as number)) * 0.08;
-    return `M 410 -30 Q ${(410 + cx) / 2 + 10} ${(cy - 30) / 2 + sag} ${cx} ${cy}`;
-  });
+    function cardFrame() {
+      const ax = body.x - pivot.x;
+      const ay = body.y - pivot.y;
+      const len = Math.hypot(ax, ay) || 1;
+      const nx = ax / len;
+      const ny = ay / len;
+      return { ax, ay, nx, ny, px: ny, py: -nx };
+    }
+
+    /** Pull the grabbed point toward the pointer: rotate about the ring, then translate. */
+    function applyDrag() {
+      if (!drag) return;
+      const f = cardFrame();
+      const gx = pivot.x + f.nx * drag.v + f.px * drag.u;
+      const gy = pivot.y + f.ny * drag.v + f.py * drag.u;
+      const rx = gx - pivot.x;
+      const ry = gy - pivot.y;
+      const tx = drag.tx - pivot.x;
+      const ty = drag.ty - pivot.y;
+      const angle = Math.atan2(rx * ty - ry * tx, rx * tx + ry * ty) * 0.35;
+      const cs = Math.cos(angle);
+      const sn = Math.sin(angle);
+      body.x = pivot.x + f.ax * cs - f.ay * sn;
+      body.y = pivot.y + f.ax * sn + f.ay * cs;
+      const tl = Math.hypot(tx, ty);
+      if (tl > 1e-3) {
+        const k = ((tl - Math.hypot(rx, ry)) * 0.35) / tl;
+        pivot.x += tx * k;
+        pivot.y += ty * k;
+        body.x += tx * k;
+        body.y += ty * k;
+      }
+    }
+
+    function step() {
+      const h2 = STEP * STEP;
+      for (const p of moving) {
+        const damp = drag && (p === pivot || p === body) ? DRAG_DAMPING : DAMPING;
+        const vx = clamp((p.x - p.px) * damp, -40, 40);
+        const vy = clamp((p.y - p.py) * damp, -40, 40);
+        p.px = p.x;
+        p.py = p.y;
+        p.x += vx;
+        p.y += vy + GRAVITY * p.g * h2;
+      }
+      stretch += ((drag ? MAX_STRETCH : 0) - stretch) * (drag ? 0.06 : 0.03);
+      const seg = SEG_LEN * (1 + stretch);
+      for (let it = 0; it < ITERATIONS; it++) {
+        applyDrag();
+        // Alternate strap order so neither side biases the rest pose.
+        for (const rope of it % 2 ? [right, left] : [left, right]) {
+          for (let i = 0; i < SEGMENTS; i++) satisfy(rope[i], rope[i + 1], seg);
+          for (let i = 0; i < SEGMENTS - 1; i++) resistBend(rope[i], rope[i + 2], seg * 1.8);
+        }
+        satisfy(pivot, body, rodLen);
+        tether(left[0], seg * SEGMENTS);
+        tether(right[0], seg * SEGMENTS);
+      }
+      // A swivel clip cannot flip the card over its ring.
+      const ax = body.x - pivot.x;
+      const ay = body.y - pivot.y;
+      const phi = Math.atan2(-ax, ay);
+      if (Math.abs(phi) > MAX_SWING) {
+        const limit = Math.sign(phi) * MAX_SWING;
+        const len = Math.hypot(ax, ay);
+        body.x = pivot.x - Math.sin(limit) * len;
+        body.y = pivot.y + Math.cos(limit) * len;
+      }
+    }
+
+    function snapToRest() {
+      const restL = restRope(-1);
+      const restR = restRope(1);
+      for (let i = 0; i <= SEGMENTS; i++) {
+        Object.assign(left[i], { x: restL[i].x, y: restL[i].y, px: restL[i].x, py: restL[i].y });
+        Object.assign(right[i], { x: restR[i].x, y: restR[i].y, px: restR[i].x, py: restR[i].y });
+      }
+      Object.assign(body, { x: 0, y: RING_Y + rodLen, px: 0, py: RING_Y + rodLen });
+      stretch = 0;
+    }
+
+    function updateView(dt: number) {
+      const f = cardFrame();
+      const phiDeg = (Math.atan2(-f.ax, f.ay) * 180) / Math.PI;
+      const swingVel = body.x - body.px - (pivot.x - pivot.px);
+      const hoverOn = hover.active && !drag;
+      const targetHx = hoverOn || drag ? hover.hx : 50;
+      const targetHy = hoverOn || drag ? hover.hy : 50;
+      const targets = {
+        hx: targetHx,
+        hy: targetHy,
+        tiltX: (0.5 - targetHy / 100) * (hoverOn ? 15 : 6) - clamp((pivot.y - RING_Y) * 0.05, -5, 5),
+        tiltY: (targetHx / 100 - 0.5) * (hoverOn ? 19 : 8) + clamp(swingVel * 1.4, -9, 9),
+        sheen: Math.max(hoverOn ? 1 : 0, drag ? 1 : 0, Math.min(1, Math.abs(swingVel) * 0.35)),
+        lift: drag ? 1 : hoverOn ? 0.55 : 0,
+      };
+      const a = 1 - Math.exp(-dt * 12);
+      let settled = true;
+      for (const key of Object.keys(targets) as (keyof typeof targets)[]) {
+        view[key] += (targets[key] - view[key]) * a;
+        if (Math.abs(targets[key] - view[key]) > 0.01) settled = false;
+        else view[key] = targets[key];
+      }
+      return { phiDeg, settled };
+    }
+
+    function render(phiDeg: number) {
+      rig.style.transform = `translate3d(${pivot.x.toFixed(2)}px, ${(pivot.y - RING_Y).toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg)`;
+
+      const geometry = strapGeometry(left, right);
+      strapLeft.setAttribute("d", geometry.left);
+      strapRight.setAttribute("d", geometry.right);
+      const at = `translate(${pivot.x.toFixed(2)} ${pivot.y.toFixed(2)})`;
+      cap.setAttribute("transform", `${at} rotate(${geometry.capDeg.toFixed(2)})`);
+      ring.setAttribute("transform", at);
+      clip.setAttribute("transform", `${at} rotate(${phiDeg.toFixed(3)})`);
+
+      const scale = 1 + view.lift * 0.018;
+      card.style.transform = `rotateX(${view.tiltX.toFixed(2)}deg) rotateY(${view.tiltY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+      const hx = view.hx + phiDeg * 1.4;
+      card.style.setProperty("--idc-hx", hx.toFixed(2));
+      card.style.setProperty("--idc-hy", view.hy.toFixed(2));
+      card.style.setProperty("--idc-gx", (-65 + view.hx * 1.8 + phiDeg * 2.4).toFixed(2));
+      card.style.setProperty("--idc-sheen", view.sheen.toFixed(3));
+      card.style.setProperty("--idc-sx", ((0.5 - view.hx / 100) * 24 - pivot.x * 0.12 - phiDeg * 0.6).toFixed(2));
+      card.style.setProperty("--idc-sy", (18 + (view.hy / 100) * 10 + Math.max(0, pivot.y - RING_Y) * 0.15).toFixed(2));
+    }
+
+    function frame(now: number) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      acc += dt;
+      let steps = 0;
+      while (acc >= STEP && steps < 6) {
+        step();
+        acc -= STEP;
+        steps++;
+      }
+      if (steps === 6) acc = 0;
+
+      const { phiDeg, settled } = updateView(dt);
+      const motion =
+        Math.abs(pivot.x - pivot.px) + Math.abs(pivot.y - pivot.py) +
+        Math.abs(body.x - body.px) + Math.abs(body.y - body.py);
+      const offset =
+        Math.abs(pivot.x) + Math.abs(pivot.y - RING_Y) +
+        Math.abs(body.x) + Math.abs(body.y - (RING_Y + rodLen));
+
+      calmFrames = !drag && settled && motion < 0.03 && stretch < 0.002 ? calmFrames + 1 : 0;
+      if (calmFrames > 20 && offset < 2) {
+        calmFrames = 0;
+        snapToRest();
+        render(0);
+        raf = 0;
+        return;
+      }
+      render(phiDeg);
+      raf = requestAnimationFrame(frame);
+    }
+
+    function wake() {
+      if (raf) return;
+      last = performance.now();
+      acc = 0;
+      raf = requestAnimationFrame(frame);
+    }
+
+    function toLocal(event: PointerEvent) {
+      const rect = container.getBoundingClientRect();
+      return { x: event.clientX - (rect.left + rect.width / 2), y: event.clientY - rect.top };
+    }
+
+    function cardCoords(point: Vec) {
+      const f = cardFrame();
+      const rx = point.x - pivot.x;
+      const ry = point.y - pivot.y;
+      return { u: rx * f.px + ry * f.py, v: rx * f.nx + ry * f.ny };
+    }
+
+    function trackHover(point: Vec) {
+      const { u, v } = cardCoords(point);
+      hover.hx = clamp(50 + (u / width) * 100, 0, 100);
+      hover.hy = clamp(((v - CLIP_DROP) / cardH) * 100, 0, 100);
+    }
+
+    function onPointerDown(event: PointerEvent) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.pointerType === "mouse") event.preventDefault();
+      card.setPointerCapture(event.pointerId);
+      const point = toLocal(event);
+      const { u, v } = cardCoords(point);
+      drag = { id: event.pointerId, u, v, startX: point.x, startY: point.y, grabX: point.x, grabY: point.y, tx: point.x, ty: point.y };
+      trackHover(point);
+      card.style.cursor = "grabbing";
+      container.style.zIndex = "40";
+      wake();
+    }
+
+    function onPointerMove(event: PointerEvent) {
+      const point = toLocal(event);
+      if (drag && drag.id === event.pointerId) {
+        const dx = point.x - drag.startX;
+        const dy = point.y - drag.startY;
+        drag.tx = drag.grabX + rubberBand(dx, width * 0.42);
+        drag.ty = drag.grabY + (dy >= 0 ? rubberBand(dy, 170) : rubberBand(dy, 70));
+        trackHover(point);
+        wake();
+        return;
+      }
+      if (event.pointerType === "mouse") {
+        trackHover(point);
+        wake();
+      }
+    }
+
+    function onPointerUp(event: PointerEvent) {
+      if (!drag || drag.id !== event.pointerId) return;
+      if (card.hasPointerCapture(event.pointerId)) card.releasePointerCapture(event.pointerId);
+      drag = null;
+      card.style.cursor = "";
+      container.style.zIndex = "";
+      if (event.pointerType !== "mouse") hover.active = false;
+      wake();
+    }
+
+    function onPointerEnter(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return;
+      hover.active = true;
+      trackHover(toLocal(event));
+      wake();
+    }
+
+    function onPointerLeave() {
+      if (drag) return;
+      hover.active = false;
+      wake();
+    }
+
+    const resize = new ResizeObserver(() => {
+      width = container.clientWidth;
+      cardH = width * CARD_RATIO;
+      rodLen = CLIP_DROP + cardH / 2;
+      if (!raf) {
+        snapToRest();
+        render(0);
+      }
+    });
+    resize.observe(container);
+
+    card.addEventListener("pointerdown", onPointerDown);
+    card.addEventListener("pointermove", onPointerMove);
+    card.addEventListener("pointerup", onPointerUp);
+    card.addEventListener("pointercancel", onPointerUp);
+    card.addEventListener("pointerenter", onPointerEnter);
+    card.addEventListener("pointerleave", onPointerLeave);
+
+    // Arrival: the card has just been hung, so it settles with a short swing.
+    body.px = body.x - 2.2;
+    wake();
+
+    return () => {
+      cancelAnimationFrame(raf);
+      resize.disconnect();
+      card.removeEventListener("pointerdown", onPointerDown);
+      card.removeEventListener("pointermove", onPointerMove);
+      card.removeEventListener("pointerup", onPointerUp);
+      card.removeEventListener("pointercancel", onPointerUp);
+      card.removeEventListener("pointerenter", onPointerEnter);
+      card.removeEventListener("pointerleave", onPointerLeave);
+    };
+  }, []);
 
   return (
-    <div
-      className={`relative flex w-full max-w-[480px] flex-col items-center ${dragging ? "z-40" : "z-20"}`}
-    >
-      {/* Reserves exact layout height so dragging never causes CLS */}
-      <div aria-hidden="true" className="pointer-events-none h-[150px] w-full" />
+    <div ref={containerRef} className="relative z-20 w-full max-w-[480px] select-none">
+      <div aria-hidden="true" style={{ height: CARD_TOP }} />
 
-      {/* Two-sided V lanyard: woven straps from above the viewport to the metal clip */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 480 160"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute -top-[74px] left-1/2 z-20 h-[160px] w-[480px] max-w-none -translate-x-1/2 overflow-visible select-none"
+      <div
+        ref={rigRef}
+        className="relative w-full will-change-transform"
+        style={{ transformOrigin: `50% -${CLIP_DROP}px` }}
       >
-        <defs>
-          <linearGradient id="lanyard-strap" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#14161d" />
-            <stop offset="45%" stopColor="#343947" />
-            <stop offset="55%" stopColor="#454c5e" />
-            <stop offset="100%" stopColor="#14161d" />
-          </linearGradient>
-        </defs>
-        {[ropeLeft, ropeRight].map((d, i) => (
-          <g key={i}>
-            <m.path d={d} fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth="17" strokeLinecap="round" transform="translate(0 3)" />
-            <m.path d={d} fill="none" stroke="url(#lanyard-strap)" strokeWidth="15" strokeLinecap="round" />
-            <m.path d={d} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="15" strokeDasharray="2 5" strokeLinecap="round" />
-            <m.path d={d} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeDasharray="5 4" transform="translate(-4.5 0)" />
-            <m.path d={d} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" strokeDasharray="5 4" transform="translate(4.5 0)" />
-          </g>
-        ))}
-      </svg>
-
-      {/* Movable Card + Swivel Clip Rig (pivots from exact swivel ring center at -16px above card) */}
-      <m.div
-        style={
-          reduce
-            ? undefined
-            : {
-                x,
-                y,
-                rotate: cardRotateZ,
-                transformOrigin: "50% -16px",
-                willChange: "transform",
-              }
-        }
-        className="relative z-20 -mt-0 w-full"
-      >
-        {/* Swivel metal ring + badge clip jaw anchored directly to card top center */}
-        <m.div
-          aria-hidden="true"
-          style={reduce ? undefined : { rotate: clipRotate, transformOrigin: "50% 5px" }}
-          className="pointer-events-none absolute -top-[21px] left-1/2 z-30 flex -translate-x-1/2 flex-col items-center select-none"
-        >
-          <div className="h-[11px] w-[14px] rounded-full border-[2.5px] border-zinc-300/95 bg-transparent shadow-[0_2px_5px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(0,0,0,0.45)]" />
-          <div className="-mt-[3px] flex h-[22px] w-[36px] flex-col items-center justify-between rounded-[6px] border border-white/30 bg-gradient-to-b from-zinc-100 via-zinc-400 to-zinc-700 py-[4px] shadow-[0_6px_14px_-2px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.7)] sm:w-[38px]">
-            <div className="h-[3px] w-4 rounded-full bg-zinc-900/55 shadow-[inset_0_1px_1px_rgba(0,0,0,0.7)]" />
-            <div className="h-[2px] w-6 rounded-full bg-white/45" />
-          </div>
-        </m.div>
-
-        {/* 3D tilt stage */}
-        <div className="relative z-10 w-full" style={{ perspective: 1050 }}>
-          <m.div
+        <div style={{ perspective: 1050 }}>
+          <div
             ref={cardRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
-            onPointerEnter={handlePointerEnter}
-            onPointerLeave={handlePointerLeave}
-            style={
-              reduce
-                ? {
-                    ...CARD_RADIUS_STYLE,
-                    boxShadow:
-                      "0 20px 44px -12px var(--lt-id-shadow), 0 8px 20px -8px var(--lt-id-shadow-tight)",
-                  }
-                : {
-                    ...CARD_RADIUS_STYLE,
-                    rotateX,
-                    rotateY,
-                    boxShadow: cardShadow,
-                    scale: dragging ? 1.022 : cardElevated ? 1.012 : 1,
-                    transformStyle: "preserve-3d",
-                    transformOrigin: "50% 0%",
-                    touchAction: "none",
-                    willChange: "transform",
-                  }
-            }
-            className={`relative aspect-[1280/816] w-full select-none transition-[scale] duration-200 ease-out ${
-              reduce ? "cursor-default" : dragging ? "cursor-grabbing" : "cursor-grab"
-            }`}
+            style={{ ...CARD_RADIUS_STYLE, transformOrigin: "50% 0%" }}
+            className="idc-card relative aspect-[1280/816] w-full cursor-grab touch-pan-y will-change-transform"
           >
-            {/* Card image clipped cleanly to measured corner radius */}
             <div style={CARD_RADIUS_STYLE} className="relative h-full w-full overflow-hidden">
               <Image
                 src="/idCard.webp"
@@ -423,65 +537,110 @@ export function IdCard() {
                 fetchPriority="high"
                 sizes="(max-width: 512px) calc(100vw - 32px), 480px"
                 draggable={false}
-                className="pointer-events-none block h-full w-full select-none object-cover"
+                className="pointer-events-none block h-full w-full object-cover select-none [-webkit-touch-callout:none]"
               />
-
-              {/* Subtle static top-edge laminate sheen */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    "linear-gradient(165deg, rgba(255,255,255,0.09) 0%, transparent 32%, rgba(0,0,0,0.16) 100%)",
-                }}
-              />
-
-              {/* Holographic iridescent sheen following pointer & drag swing */}
-              <m.div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 mix-blend-screen"
-                style={{
-                  background: holoBackground,
-                  opacity: reduce ? 0 : holoOpacity,
-                }}
-              />
-
-              {/* Sweeping diagonal glossy reflection */}
-              <m.div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 mix-blend-soft-light"
-                style={{
-                  background: glossBackground,
-                  opacity: reduce ? 0 : glossOpacity,
-                }}
-              />
-
-              {/* Crisp specular highlight along tilted card surface */}
-              <m.div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: rimBackground,
-                  opacity: reduce ? 0 : rimOpacity,
-                }}
-              />
-
-              {/* Subtle punch-slot cutout shadow where metal clip clamps */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-[6px] left-1/2 h-[7px] w-[26px] -translate-x-1/2 rounded-full bg-black/45 shadow-[inset_0_1px_2px_rgba(0,0,0,0.8),0_1px_0_rgba(255,255,255,0.18)]"
-              />
-
-              {/* Laminated rim highlight */}
+              <div aria-hidden="true" className="idc-laminate pointer-events-none absolute inset-0" />
+              <div aria-hidden="true" className="idc-holo pointer-events-none absolute inset-0" />
+              <div aria-hidden="true" className="idc-gloss pointer-events-none absolute inset-0" />
+              <div aria-hidden="true" className="idc-rim pointer-events-none absolute inset-0" />
               <div
                 aria-hidden="true"
                 style={CARD_RADIUS_STYLE}
                 className="pointer-events-none absolute inset-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),inset_0_0_0_1px_rgba(255,255,255,0.10)]"
               />
             </div>
-          </m.div>
+          </div>
         </div>
-      </m.div>
+      </div>
+
+      <svg
+        aria-hidden="true"
+        width="1"
+        height="1"
+        className="pointer-events-none absolute top-0 left-1/2 z-30 overflow-visible"
+      >
+        <defs>
+          <path id="idc-strap-l" ref={strapLeftRef} d={REST_GEOMETRY.left} />
+          <path id="idc-strap-r" ref={strapRightRef} d={REST_GEOMETRY.right} />
+          <linearGradient id="idc-metal-h" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#8b8d96" />
+            <stop offset="0.35" stopColor="#e7e8ec" />
+            <stop offset="0.5" stopColor="#ffffff" />
+            <stop offset="0.72" stopColor="#b7b9c1" />
+            <stop offset="1" stopColor="#6c6e77" />
+          </linearGradient>
+          <linearGradient id="idc-metal-v" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#f5f5f7" />
+            <stop offset="0.45" stopColor="#c6c8ce" />
+            <stop offset="1" stopColor="#85878f" />
+          </linearGradient>
+        </defs>
+
+        {/* Soft cast shadow of both straps */}
+        <g fill="none" stroke="rgba(0,0,0,0.28)" strokeWidth={STRAP_W + 1} transform="translate(1.5 3)">
+          <use href="#idc-strap-l" />
+          <use href="#idc-strap-r" />
+        </g>
+
+        {(["l", "r"] as const).map((side) => (
+          <g key={side} fill="none">
+            <use href={`#idc-strap-${side}`} stroke="#191b22" strokeWidth={STRAP_W} />
+            {/* Edge stitching: dashed stroke partly covered by the inner body */}
+            <use
+              href={`#idc-strap-${side}`}
+              stroke="rgba(255,255,255,0.34)"
+              strokeWidth={STRAP_W - 1.8}
+              strokeDasharray="2.4 1.6"
+            />
+            <use href={`#idc-strap-${side}`} stroke="#191b22" strokeWidth={STRAP_W - 3.4} />
+            {/* Woven ribs across the strap, following its curve */}
+            <use
+              href={`#idc-strap-${side}`}
+              stroke="rgba(255,255,255,0.07)"
+              strokeWidth={STRAP_W - 3.4}
+              strokeDasharray="1 1.4"
+            />
+            <text
+              fill="rgba(255,255,255,0.5)"
+              fontSize={5.6}
+              fontWeight={700}
+              letterSpacing={1.2}
+              dominantBaseline="central"
+            >
+              <textPath href={`#idc-strap-${side}`} startOffset={side === "l" ? 96 : 4}>
+                {STRAP_TEXT}
+              </textPath>
+            </text>
+          </g>
+        ))}
+
+        {/* Clip: tab through the ring and clamp gripping the card's top edge (rotates with card) */}
+        <g ref={clipRef} transform={REST_HARDWARE}>
+          <rect x={-16} y={CLIP_DROP - 6} width={32} height={15} rx={3.5} fill="rgba(0,0,0,0.32)" transform="translate(1.2 2.4)" />
+          <rect x={-5} y={-1} width={10} height={CLIP_DROP + 2} rx={2.6} fill="url(#idc-metal-h)" stroke="rgba(0,0,0,0.3)" strokeWidth={0.5} />
+          <circle cx={0} cy={3.4} r={2} fill="#0b0c10" />
+          <rect x={-16} y={CLIP_DROP - 6} width={32} height={15} rx={3.5} fill="url(#idc-metal-v)" stroke="rgba(0,0,0,0.35)" strokeWidth={0.6} />
+          <rect x={-13.5} y={CLIP_DROP - 4.6} width={27} height={1.1} rx={0.55} fill="rgba(255,255,255,0.75)" />
+          <rect x={-14} y={CLIP_DROP + 0.4} width={28} height={0.9} fill="rgba(0,0,0,0.35)" />
+          <circle cx={-10} cy={CLIP_DROP + 4.6} r={1.3} fill="rgba(0,0,0,0.38)" />
+          <circle cx={10} cy={CLIP_DROP + 4.6} r={1.3} fill="rgba(0,0,0,0.38)" />
+        </g>
+
+        {/* Swivel ring: the shared pivot linking straps and clip */}
+        <g ref={ringRef} transform={REST_HARDWARE} fill="none">
+          <circle r={4.6} stroke="rgba(0,0,0,0.35)" strokeWidth={3} />
+          <circle r={4.6} stroke="url(#idc-metal-v)" strokeWidth={2.1} />
+        </g>
+
+        {/* Crimp cap: both strap ends folded into one metal end (aligned to strap bisector) */}
+        <g ref={capRef} transform={REST_HARDWARE}>
+          <rect x={-3.2} y={-9} width={6.4} height={6} rx={1.6} fill="url(#idc-metal-h)" stroke="rgba(0,0,0,0.3)" strokeWidth={0.5} />
+          <rect x={-12} y={-23} width={24} height={15} rx={3} fill="url(#idc-metal-h)" stroke="rgba(0,0,0,0.35)" strokeWidth={0.6} />
+          <rect x={-10} y={-21.5} width={20} height={1.2} rx={0.6} fill="rgba(255,255,255,0.7)" />
+          <rect x={-10} y={-16.2} width={20} height={1} fill="rgba(0,0,0,0.18)" />
+          <rect x={-10} y={-12.6} width={20} height={1} fill="rgba(0,0,0,0.25)" />
+        </g>
+      </svg>
     </div>
   );
 }

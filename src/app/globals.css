@@ -310,6 +310,57 @@
   filter: drop-shadow(0px 2px 6px var(--lt-avatar-shadow));
 }
 
+/* Homepage ID card surface: values are written per frame by id-card.tsx */
+.idc-card {
+  --idc-hx: 50;
+  --idc-hy: 50;
+  --idc-gx: 25;
+  --idc-sheen: 0;
+  --idc-sx: 0;
+  --idc-sy: 20;
+  box-shadow:
+    calc(var(--idc-sx) * 1px) calc(var(--idc-sy) * 1px) 44px -12px var(--lt-id-shadow),
+    0 8px 20px -8px var(--lt-id-shadow-tight);
+}
+
+.idc-laminate {
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.09) 0%, transparent 32%, rgba(0, 0, 0, 0.16) 100%);
+}
+
+.idc-holo {
+  mix-blend-mode: screen;
+  opacity: calc(var(--idc-sheen) * 0.95);
+  background: radial-gradient(
+    360px circle at calc(var(--idc-hx) * 1%) calc(var(--idc-hy) * 1%),
+    rgba(56, 189, 248, 0.22),
+    rgba(129, 140, 248, 0.16) 36%,
+    rgba(244, 114, 182, 0.14) 58%,
+    transparent 78%
+  );
+}
+
+.idc-gloss {
+  mix-blend-mode: soft-light;
+  opacity: var(--idc-sheen);
+  background: linear-gradient(
+    118deg,
+    transparent calc(var(--idc-gx) * 1%),
+    rgba(255, 255, 255, 0.06) calc(var(--idc-gx) * 1% + 12%),
+    rgba(255, 255, 255, 0.3) calc(var(--idc-gx) * 1% + 22%),
+    rgba(255, 255, 255, 0.08) calc(var(--idc-gx) * 1% + 32%),
+    transparent calc(var(--idc-gx) * 1% + 44%)
+  );
+}
+
+.idc-rim {
+  opacity: calc(var(--idc-sheen) * 0.55);
+  background: radial-gradient(
+    280px circle at calc(var(--idc-hx) * 1%) calc(var(--idc-hy) * 0.4% - 20%),
+    rgba(255, 255, 255, 0.34),
+    transparent 72%
+  );
+}
+
 .linktree-card {
   background: var(--lt-card);
   border: 1px solid var(--lt-card-border);
