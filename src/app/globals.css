@@ -243,7 +243,7 @@
   overflow-x: clip;
   min-height: 100vh;
   background-color: var(--lt-bg-primary);
-  background-image: url("/bg.webp");
+  background-image: url("/bg.png");
   background-repeat: no-repeat;
   background-size: 100%;
   background-position: -50vh 10%;
