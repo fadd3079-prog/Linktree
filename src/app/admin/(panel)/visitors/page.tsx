@@ -1,29 +1,21 @@
 import loadDynamic from "next/dynamic";
 import { Activity, Eye, MousePointerClick, Percent } from "lucide-react";
+import { RefreshButton } from "@/components/admin/refresh-button";
+import { SectionSpinner } from "@/components/admin/section-spinner";
 import type { VisitorEvent } from "@/components/admin/visitors-table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { formatNumber, formatPercent } from "@/lib/analytics/utils";
+import { requireAdmin } from "@/lib/auth/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const VisitorSummaryCharts = loadDynamic(
   () => import("@/components/admin/visitor-summary-charts").then((m) => m.VisitorSummaryCharts),
-  {
-    loading: () => (
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-[290px] rounded-[var(--lt-radius-surface)]" />
-        <Skeleton className="h-[290px] rounded-[var(--lt-radius-surface)]" />
-      </div>
-    ),
-  },
+  { loading: () => <SectionSpinner height="h-[240px]" /> },
 );
 
 const VisitorsTable = loadDynamic(
   () => import("@/components/admin/visitors-table").then((m) => m.VisitorsTable),
-  {
-    loading: () => <Skeleton className="h-[360px] rounded-[var(--lt-radius-surface)]" />,
-  },
+  { loading: () => <SectionSpinner height="h-[240px]" /> },
 );
-import { formatNumber, formatPercent } from "@/lib/analytics/utils";
-import { requireAdmin } from "@/lib/auth/admin";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -53,9 +45,12 @@ export default async function VisitorsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
-        Visitor Activity
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
+          Visitor Activity
+        </h1>
+        <RefreshButton />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (

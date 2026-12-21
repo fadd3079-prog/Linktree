@@ -11,7 +11,8 @@ import {
   Users,
 } from "lucide-react";
 import { DateRangeFilter } from "@/components/admin/date-range-filter";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RefreshButton } from "@/components/admin/refresh-button";
+import { SectionSpinner } from "@/components/admin/section-spinner";
 import {
   Table,
   TableBody,
@@ -32,18 +33,7 @@ import { cn } from "@/lib/utils";
 
 const DashboardCharts = nextDynamic(
   () => import("@/components/admin/dashboard-charts").then((m) => m.DashboardCharts),
-  {
-    loading: () => (
-      <div className="space-y-4">
-        <Skeleton className="h-[300px] w-full rounded-[var(--lt-radius-surface)]" />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Skeleton className="h-[320px] rounded-[var(--lt-radius-surface)]" />
-          <Skeleton className="h-[320px] rounded-[var(--lt-radius-surface)]" />
-          <Skeleton className="h-[320px] rounded-[var(--lt-radius-surface)]" />
-        </div>
-      </div>
-    ),
-  },
+  { loading: () => <SectionSpinner height="h-[260px]" /> },
 );
 
 const RANGES: RangeKey[] = ["today", "7d", "30d", "90d", "all", "custom"];
@@ -141,15 +131,18 @@ export default async function DashboardPage({
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
-            Overview
-          </h1>
-          {typeof stats.botCount === "number" && !includeBots && stats.botCount > 0 ? (
-            <span className="rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
-              {formatNumber(stats.botCount)} bots filtered
-            </span>
-          ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[24px] font-bold tracking-[-0.45px] text-[var(--lt-text-primary)]">
+              Overview
+            </h1>
+            {typeof stats.botCount === "number" && !includeBots && stats.botCount > 0 ? (
+              <span className="rounded-full bg-[var(--lt-badge-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
+                {formatNumber(stats.botCount)} bots filtered
+              </span>
+            ) : null}
+          </div>
+          <RefreshButton />
         </div>
         <DateRangeFilter
           range={range}

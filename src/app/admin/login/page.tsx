@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { LoginForm } from "@/components/admin/login-form";
 import { HexAvatar } from "@/components/hex-avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Skeleton } from "@/components/ui/skeleton";
 import { getAdminContext } from "@/lib/auth/admin";
 
 export default async function LoginPage() {
@@ -30,7 +30,13 @@ export default async function LoginPage() {
           </p>
         </div>
 
-        <Suspense fallback={<Skeleton className="h-[316px] w-full rounded-[var(--lt-radius-surface)]" />}>
+        <Suspense
+          fallback={
+            <div className="app-surface flex h-[316px] w-full items-center justify-center">
+              <Loader2 className="size-5 text-[var(--lt-text-secondary)] motion-safe:animate-spin" aria-hidden="true" />
+            </div>
+          }
+        >
           <LoginForm />
         </Suspense>
 
