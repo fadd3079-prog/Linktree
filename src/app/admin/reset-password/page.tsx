@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { ResetPasswordForm } from "@/components/admin/reset-password-form";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { HexAvatar } from "@/components/hex-avatar";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 
 export default async function ResetPasswordPage() {
   const supabase = await createClient();
@@ -12,24 +11,31 @@ export default async function ResetPasswordPage() {
   } = await supabase.auth.getUser();
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-5 py-10">
-      {user ? (
-        <ResetPasswordForm />
-      ) : (
-        <Card className="w-full max-w-sm text-center">
-          <CardHeader>
-            <CardTitle className="text-xl">Tautan Tidak Valid</CardTitle>
-            <CardDescription>
-              Sesi pemulihan tidak ditemukan atau sudah kedaluwarsa. Minta tautan reset baru dari halaman login.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link href="/admin/login" className={cn(buttonVariants(), "w-full")}>
-              Kembali ke Login
+    <main className="linktree-canvas relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <div className="absolute top-5 right-5">
+        <ThemeToggle size={34} />
+      </div>
+      <div className="flex w-full max-w-[380px] flex-col items-center gap-6">
+        <HexAvatar size={68} clipId="reset-hex-avatar" priority />
+        {user ? (
+          <ResetPasswordForm />
+        ) : (
+          <div className="app-surface w-full p-6 text-center">
+            <h1 className="text-[17px] font-semibold text-[var(--lt-text-primary)]">
+              Link expired
+            </h1>
+            <p className="mt-1.5 text-[13px] text-[var(--lt-text-secondary)]">
+              Request a new reset link to continue.
+            </p>
+            <Link
+              href="/admin/login"
+              className="app-btn-accent mt-5 flex h-11 w-full items-center justify-center text-[14px] font-semibold"
+            >
+              Back to sign in
             </Link>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        )}
+      </div>
     </main>
   );
 }

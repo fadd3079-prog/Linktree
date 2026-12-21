@@ -6,15 +6,15 @@ import { ExternalLink, LayoutDashboard, Link2, ListOrdered } from "lucide-react"
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/links", label: "Tautan", icon: Link2, exact: false },
-  { href: "/admin/logs", label: "Log Klik", icon: ListOrdered, exact: false },
+  { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/admin/links", label: "Links", icon: Link2, exact: false },
+  { href: "/admin/logs", label: "Click Logs", icon: ListOrdered, exact: false },
 ];
 
 export function AdminSidebarNav() {
   const pathname = usePathname();
   return (
-    <nav className="space-y-1" aria-label="Menu admin">
+    <nav className="space-y-1" aria-label="Admin navigation">
       {NAV_ITEMS.map((item) => {
         const active = item.exact
           ? pathname === item.href
@@ -25,10 +25,10 @@ export function AdminSidebarNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition",
+              "flex h-11 w-full items-center gap-2.5 rounded-[8px] px-3 text-[13.5px] font-medium transition",
               active
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                ? "app-btn-accent font-semibold"
+                : "text-[var(--lt-text-secondary)] hover:bg-[var(--lt-card-hover)] hover:text-[var(--lt-text-primary)]",
             )}
           >
             <item.icon className="size-4 shrink-0" aria-hidden="true" />
@@ -40,10 +40,10 @@ export function AdminSidebarNav() {
         href="/"
         target="_blank"
         rel="noreferrer"
-        className="flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-sidebar-foreground/80 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        className="flex h-11 w-full items-center gap-2.5 rounded-[8px] px-3 text-[13.5px] font-medium text-[var(--lt-text-secondary)] transition hover:bg-[var(--lt-card-hover)] hover:text-[var(--lt-text-primary)]"
       >
         <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
-        Halaman Publik
+        View Site
       </Link>
     </nav>
   );
@@ -52,7 +52,10 @@ export function AdminSidebarNav() {
 export function AdminMobileNav() {
   const pathname = usePathname();
   return (
-    <nav className="flex gap-2 overflow-x-auto border-b px-4 py-2 md:hidden" aria-label="Menu admin">
+    <nav
+      className="flex gap-2 overflow-x-auto border-b border-[var(--lt-card-border)] bg-[var(--lt-surface-elevated)] px-4 py-2 backdrop-blur-md md:hidden"
+      aria-label="Admin navigation"
+    >
       {NAV_ITEMS.map((item) => {
         const active = item.exact
           ? pathname === item.href
@@ -63,10 +66,10 @@ export function AdminMobileNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition",
+              "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-medium transition",
               active
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-secondary-foreground hover:bg-accent",
+                ? "app-btn-accent font-semibold"
+                : "border border-[var(--lt-card-border)] bg-[var(--lt-card)] text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
             )}
           >
             <item.icon className="size-3.5" aria-hidden="true" />
@@ -78,10 +81,10 @@ export function AdminMobileNav() {
         href="/"
         target="_blank"
         rel="noreferrer"
-        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 text-sm font-medium text-secondary-foreground hover:bg-accent"
+        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[8px] border border-[var(--lt-card-border)] bg-[var(--lt-card)] px-3 text-[13px] font-medium text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]"
       >
         <ExternalLink className="size-3.5" aria-hidden="true" />
-        Publik
+        Site
       </Link>
     </nav>
   );

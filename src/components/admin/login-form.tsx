@@ -6,16 +6,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkAdminAccess } from "@/features/auth/actions";
 import { createClient } from "@/lib/supabase/client";
 
 const loginSchema = z.object({
-  email: z.string().email("Format email tidak valid."),
-  password: z.string().min(1, "Password wajib diisi."),
+  email: z.string().email("Enter a valid email address."),
+  password: z.string().min(1, "Password is required."),
 });
 type LoginValues = z.infer<typeof loginSchema>;
 
@@ -28,8 +26,8 @@ function safeNext(value: string | null) {
 }
 
 function getInitialError(code: string | null): string {
-  if (code === "forbidden") return "Akses admin tidak diizinkan untuk akun ini.";
-  if (code === "callback") return "Tautan verifikasi tidak valid atau sudah kedaluwarsa.";
+  if (code === "forbidden") return "This account does not have admin access.";
+  if (code === "callback") return "Verification link is invalid or expired.";
   return "";
 }
 
@@ -51,24 +49,20 @@ export function LoginForm() {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword(values);
       if (error) {
-        setErrorMsg("Email atau password salah.");
-        toast.error("Email atau password salah.");
+        setErrorMsg("Invalid email or password.");
         return;
       }
 
-      // Pastikan akun terdaftar di allowlist public.admin_users sebelum redirect.
       const access = await checkAdminAccess();
       if (!access.ok) {
-        const msg = access.message ?? "Akses admin tidak diizinkan untuk akun ini.";
-        setErrorMsg(msg);
-        toast.error(msg);
+        setErrorMsg("This account does not have admin access.");
         return;
       }
 
       router.replace(safeNext(searchParams.get("next")));
       router.refresh();
     } catch {
-      setErrorMsg("Terjadi kendala saat masuk. Silakan coba lagi.");
+      setErrorMsg("Unable to sign in. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -78,7 +72,7 @@ export function LoginForm() {
     setErrorMsg("");
     const email = form.getValues("email").trim();
     if (!z.string().email().safeParse(email).success) {
-      form.setError("email", { message: "Isi email yang valid untuk reset password." });
+      form.setError("email", { message: "Enter a valid email address." });
       return;
     }
     setBusy(true);
@@ -87,86 +81,97 @@ export function LoginForm() {
       await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/auth/callback?next=/admin/reset-password`,
       });
-      toast.success("Jika email terdaftar, tautan reset password sudah dikirim.");
+      toast.success("If the email exists, a reset link has been sent.");
       setMode("login");
     } catch {
-      toast.error("Permintaan reset password gagal dikirim.");
+      toast.error("Failed to send reset link.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader className="text-center">
-        <CardTitle className="text-xl">
-          {mode === "login" ? "Masuk ke Admin" : "Reset Password"}
-        </CardTitle>
-        <CardDescription>
-          {mode === "login"
-            ? "Gunakan akun admin yang terdaftar di sistem."
-            : "Kami akan mengirim tautan pemulihan ke email Anda."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {errorMsg ? (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            {errorMsg}
-          </div>
-        ) : null}
-        <form onSubmit={form.handleSubmit(onLogin)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Alamat Email</Label>
+    <div className="app-surface w-full p-6">
+      <h2 className="mb-5 text-center text-[17px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)]">
+        {mode === "login" ? "Sign in" : "Reset password"}
+      </h2>
+
+      {errorMsg ? (
+        <div
+          role="alert"
+          className="mb-4 rounded-[8px] border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-[13px] text-destructive"
+        >
+          {errorMsg}
+        </div>
+      ) : null}
+
+      <form onSubmit={form.handleSubmit(onLogin)} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="email" className="text-[13px] font-medium">
+            Email
+          </Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="name@domain.com"
+            className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+            {...form.register("email")}
+          />
+          {form.formState.errors.email ? (
+            <p className="text-[12px] text-destructive">{form.formState.errors.email.message}</p>
+          ) : null}
+        </div>
+
+        {mode === "login" ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="password" className="text-[13px] font-medium">
+              Password
+            </Label>
             <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              placeholder="nama@domain.com"
-              {...form.register("email")}
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Password"
+              className="h-11 rounded-[8px] border-[var(--lt-card-border)] bg-[var(--lt-card)]"
+              {...form.register("password")}
             />
-            {form.formState.errors.email ? (
-              <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+            {form.formState.errors.password ? (
+              <p className="text-[12px] text-destructive">{form.formState.errors.password.message}</p>
             ) : null}
           </div>
-          {mode === "login" ? (
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Password"
-                {...form.register("password")}
-              />
-              {form.formState.errors.password ? (
-                <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
-              ) : null}
-            </div>
-          ) : null}
-          {mode === "login" ? (
-            <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? "Memproses..." : "Masuk ke Admin"}
-            </Button>
-          ) : (
-            <Button type="button" className="w-full" disabled={busy} onClick={onForgot}>
-              {busy ? "Mengirim..." : "Kirim Tautan Reset"}
-            </Button>
-          )}
+        ) : null}
+
+        {mode === "login" ? (
+          <button
+            type="submit"
+            disabled={busy}
+            className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
+          >
+            {busy ? "Signing in..." : "Sign in"}
+          </button>
+        ) : (
           <button
             type="button"
-            className="w-full cursor-pointer text-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            onClick={() => {
-              setErrorMsg("");
-              setMode(mode === "login" ? "forgot" : "login");
-            }}
+            disabled={busy}
+            onClick={onForgot}
+            className="app-btn-accent flex h-11 w-full items-center justify-center text-[14px] font-semibold"
           >
-            {mode === "login" ? "Lupa password?" : "Kembali ke login"}
+            {busy ? "Sending..." : "Send reset link"}
           </button>
-        </form>
-      </CardContent>
-    </Card>
+        )}
+
+        <button
+          type="button"
+          className="flex min-h-[44px] w-full items-center justify-center text-[13px] text-[var(--lt-text-secondary)] transition hover:text-[var(--lt-text-primary)]"
+          onClick={() => {
+            setErrorMsg("");
+            setMode(mode === "login" ? "forgot" : "login");
+          }}
+        >
+          {mode === "login" ? "Forgot password?" : "Back to sign in"}
+        </button>
+      </form>
+    </div>
   );
 }

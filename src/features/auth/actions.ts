@@ -17,7 +17,7 @@ export async function checkAdminAccess(): Promise<{ ok: boolean; message?: strin
     await supabase.auth.signOut();
     return {
       ok: false,
-      message: "Akses admin tidak diizinkan untuk akun ini.",
+      message: "This account does not have admin access.",
     };
   }
   return { ok: true };

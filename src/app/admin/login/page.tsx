@@ -1,47 +1,44 @@
 import { Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/admin/login-form";
+import { HexAvatar } from "@/components/hex-avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAdminContext } from "@/lib/auth/admin";
 
 export default async function LoginPage() {
-  // Redirect hanya jika session Supabase Auth valid DAN user ada di allowlist public.admin_users.
   const admin = await getAdminContext();
   if (admin) {
     redirect("/admin");
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center px-5 py-10">
+    <main className="linktree-canvas relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="absolute top-5 right-5">
-        <ThemeToggle />
+        <ThemeToggle size={34} />
       </div>
-      <div className="flex w-full max-w-sm flex-col items-center gap-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Image
-            src="/avatar.png"
-            alt="Fadd Graphics"
-            width={68}
-            height={68}
-            priority
-            className="size-[68px] rounded-2xl border border-border object-cover shadow-sm"
-          />
-          <div>
-            <p className="text-lg font-bold tracking-tight">Fadd Graphics</p>
-            <p className="text-xs text-muted-foreground">Panel Administrasi</p>
-          </div>
+
+      <div className="flex w-full max-w-[380px] flex-col items-center gap-6">
+        <div className="flex flex-col items-center text-center">
+          <HexAvatar size={76} clipId="login-hex-avatar" priority />
+          <h1 className="linktree-name-gradient mt-3 text-[22px] leading-tight font-extrabold tracking-[-0.4px]">
+            Fadd Graphics
+          </h1>
+          <p className="mt-0.5 text-[13px] font-medium text-[var(--lt-text-secondary)]">
+            Admin
+          </p>
         </div>
-        <Suspense fallback={<Skeleton className="h-80 w-full rounded-xl" />}>
+
+        <Suspense fallback={<Skeleton className="h-[300px] w-full rounded-[12px]" />}>
           <LoginForm />
         </Suspense>
+
         <Link
           href="/"
-          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className="inline-flex min-h-[44px] items-center px-3 text-[13px] font-medium text-[var(--lt-text-secondary)] transition hover:text-[var(--lt-text-primary)]"
         >
-          Kembali ke halaman publik
+          Back to site
         </Link>
       </div>
     </main>

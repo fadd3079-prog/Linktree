@@ -64,6 +64,6 @@ export async function requireAdmin(nextPath = "/admin"): Promise<AdminContext> {
 /** Untuk server action/API: lempar error generik bila bukan admin. */
 export async function assertAdmin(): Promise<AdminContext> {
   const context = await getAdminContext();
-  if (!context) throw new Error("Akses admin tidak diizinkan.");
+  if (!context) throw new Error("Admin access denied.");
   return context;
 }

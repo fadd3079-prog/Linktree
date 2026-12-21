@@ -7,7 +7,7 @@ const ALLOWED_RANGES: RangeKey[] = ["today", "7d", "30d", "90d", "all", "custom"
 export async function GET(request: NextRequest) {
   const admin = await getAdminContext();
   if (!admin) {
-    return NextResponse.json({ success: false, message: "Akses admin tidak diizinkan." }, { status: 401 });
+    return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
   }
 
   const sp = request.nextUrl.searchParams;
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 
   if (range === "custom" && (!isValidIsoDate(from) || !isValidIsoDate(to))) {
     return NextResponse.json(
-      { success: false, message: "Rentang tanggal kustom tidak valid." },
+      { success: false, message: "Invalid custom date range." },
       { status: 400 },
     );
   }
@@ -28,6 +28,6 @@ export async function GET(request: NextRequest) {
     const data = await getDashboardStats(range, includeBots, from, to);
     return NextResponse.json({ success: true, data });
   } catch {
-    return NextResponse.json({ success: false, message: "Gagal memuat statistik." }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Failed to load analytics." }, { status: 500 });
   }
 }

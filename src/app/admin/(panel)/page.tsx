@@ -1,8 +1,6 @@
 import { CalendarDays, Link2, MousePointerClick, Users } from "lucide-react";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
 import { DateRangeFilter } from "@/components/admin/date-range-filter";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -17,7 +15,8 @@ import {
   RANGE_LABELS,
   type RangeKey,
 } from "@/features/analytics/queries";
-import { formatNumberId } from "@/lib/analytics/utils";
+import { formatNumber } from "@/lib/analytics/utils";
+import { cn } from "@/lib/utils";
 
 const RANGES: RangeKey[] = ["today", "7d", "30d", "90d", "all", "custom"];
 
@@ -40,35 +39,35 @@ export default async function DashboardPage({
     hasValidCustom ? params.to : undefined,
   );
 
-  const rangeLabel =
+  const rangeTag =
     range === "custom" && stats.meta.startDate && stats.meta.endDate
-      ? `${stats.meta.startDate} s.d. ${stats.meta.endDate}`
+      ? `${stats.meta.startDate} – ${stats.meta.endDate}`
       : RANGE_LABELS[range];
 
   const kpis = [
     {
-      label: "Total Klik",
-      value: formatNumberId(stats.kpi.totalClicks),
+      label: "Total Clicks",
+      value: formatNumber(stats.kpi.totalClicks),
       icon: MousePointerClick,
-      hint: includeBots ? `${rangeLabel} (termasuk bot)` : `${rangeLabel} (non-bot)`,
+      tag: rangeTag,
     },
     {
       label: "Unique Visitors",
-      value: formatNumberId(stats.kpi.uniqueVisitors),
+      value: formatNumber(stats.kpi.uniqueVisitors),
       icon: Users,
-      hint: rangeLabel,
+      tag: rangeTag,
     },
     {
-      label: "Klik Hari Ini",
-      value: formatNumberId(stats.kpi.todayClicks),
+      label: "Clicks Today",
+      value: formatNumber(stats.kpi.todayClicks),
       icon: CalendarDays,
-      hint: "Zona Asia/Jakarta (WIB)",
+      tag: "WIB",
     },
     {
-      label: "Tautan Aktif",
-      value: `${formatNumberId(stats.kpi.activeLinks)} / ${formatNumberId(stats.kpi.totalLinks)}`,
+      label: "Active Links",
+      value: `${formatNumber(stats.kpi.activeLinks)}/${formatNumber(stats.kpi.totalLinks)}`,
       icon: Link2,
-      hint: "Aktif dari total tautan",
+      tag: "Live",
     },
   ];
 
@@ -76,19 +75,17 @@ export default async function DashboardPage({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-            <p className="text-sm text-muted-foreground">
-              Statistik dari click_logs dengan pengelompokan tanggal Asia/Jakarta (WIB).
-              {typeof stats.botCount === "number" && !includeBots && stats.botCount > 0
-                ? ` (${formatNumberId(stats.botCount)} klik bot disaring)`
-                : ""}
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-[22px] font-bold tracking-[-0.4px] text-[var(--lt-text-primary)]">
+            Overview
+          </h1>
+          {typeof stats.botCount === "number" && !includeBots && stats.botCount > 0 ? (
+            <span className="rounded-[6px] bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
+              {formatNumber(stats.botCount)} bots filtered
+            </span>
+          ) : null}
         </div>
-
         <DateRangeFilter
           range={range}
           includeBots={includeBots}
@@ -97,72 +94,109 @@ export default async function DashboardPage({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
-          <Card key={kpi.label}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
+          <div key={kpi.label} className="app-surface p-4.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[12.5px] font-medium text-[var(--lt-text-secondary)]">
                 {kpi.label}
-              </CardTitle>
-              <kpi.icon className="size-4 text-muted-foreground" aria-hidden="true" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-3xl font-bold tabular-nums">{kpi.value}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{kpi.hint}</p>
-            </CardContent>
-          </Card>
+              </span>
+              <kpi.icon className="size-4 text-[var(--lt-text-secondary)]" aria-hidden="true" />
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-[28px] leading-none font-bold tracking-[-0.5px] text-[var(--lt-text-primary)] tabular-nums">
+                {kpi.value}
+              </span>
+              <span className="shrink-0 rounded-[6px] bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--lt-text-secondary)]">
+                {kpi.tag}
+              </span>
+            </div>
+          </div>
         ))}
       </div>
 
-      <DashboardCharts stats={stats} rangeLabel={rangeLabel} />
+      <DashboardCharts stats={stats} />
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Klik Terakhir</CardTitle>
-          <CardDescription>10 klik terbaru sesuai filter rentang tanggal (waktu WIB).</CardDescription>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
+      <section className="app-surface overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[var(--lt-card-border)] px-5 py-3.5">
+          <h3 className="text-[14.5px] font-semibold tracking-[-0.2px] text-[var(--lt-text-primary)]">
+            Recent Clicks
+          </h3>
+          <span className="rounded-[6px] bg-[var(--lt-badge-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--lt-text-secondary)] tabular-nums">
+            {recentLogs.length}
+          </span>
+        </div>
+        <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Waktu (WIB)</TableHead>
-                <TableHead>Tautan</TableHead>
-                <TableHead>Perangkat</TableHead>
-                <TableHead>Browser / OS</TableHead>
-                <TableHead>IP</TableHead>
-                <TableHead>Jenis</TableHead>
+              <TableRow className="border-[var(--lt-card-border)] hover:bg-transparent">
+                <TableHead className="px-5 text-[12px] font-medium text-[var(--lt-text-secondary)]">
+                  Time (WIB)
+                </TableHead>
+                <TableHead className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
+                  Link
+                </TableHead>
+                <TableHead className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
+                  Device
+                </TableHead>
+                <TableHead className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
+                  Browser / OS
+                </TableHead>
+                <TableHead className="text-[12px] font-medium text-[var(--lt-text-secondary)]">
+                  IP
+                </TableHead>
+                <TableHead className="px-5 text-[12px] font-medium text-[var(--lt-text-secondary)]">
+                  Type
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {recentLogs.map((log) => (
-                <TableRow key={log.id}>
-                  <TableCell className="whitespace-nowrap text-xs">{log.time_wib}</TableCell>
-                  <TableCell className="max-w-56 truncate font-medium" title={log.title}>
+                <TableRow
+                  key={log.id}
+                  className="border-[var(--lt-card-border)] hover:bg-[var(--lt-card-hover)]"
+                >
+                  <TableCell className="px-5 text-[12px] whitespace-nowrap text-[var(--lt-text-secondary)] tabular-nums">
+                    {log.time_wib}
+                  </TableCell>
+                  <TableCell className="max-w-52 truncate text-[13px] font-medium" title={log.title}>
                     {log.title}
                   </TableCell>
-                  <TableCell>{log.device}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">
+                  <TableCell className="text-[13px]">{log.device}</TableCell>
+                  <TableCell className="text-[12px] whitespace-nowrap text-[var(--lt-text-secondary)]">
                     {log.browser} / {log.os}
                   </TableCell>
-                  <TableCell className="font-mono text-xs whitespace-nowrap">{log.ip}</TableCell>
-                  <TableCell>
-                    <Badge variant={log.is_bot ? "destructive" : "secondary"}>
-                      {log.is_bot ? "Bot" : "Manusia"}
-                    </Badge>
+                  <TableCell className="font-mono text-[12px] whitespace-nowrap text-[var(--lt-text-secondary)]">
+                    {log.ip}
+                  </TableCell>
+                  <TableCell className="px-5">
+                    <span
+                      className={cn(
+                        "inline-flex rounded-[6px] px-2 py-0.5 text-[11px] font-semibold",
+                        log.is_bot
+                          ? "bg-destructive/15 text-destructive"
+                          : "bg-[var(--lt-badge-bg)] text-[var(--lt-text-primary)]",
+                      )}
+                    >
+                      {log.is_bot ? "Bot" : "Visitor"}
+                    </span>
                   </TableCell>
                 </TableRow>
               ))}
               {recentLogs.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                    Belum ada klik pada rentang ini.
+                  <TableCell
+                    colSpan={6}
+                    className="py-10 text-center text-[13px] text-[var(--lt-text-secondary)]"
+                  >
+                    No clicks in this range.
                   </TableCell>
                 </TableRow>
               ) : null}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

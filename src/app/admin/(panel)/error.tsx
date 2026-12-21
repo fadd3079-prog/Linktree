@@ -1,8 +1,6 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function AdminError({
   reset,
@@ -11,19 +9,18 @@ export default function AdminError({
   reset: () => void;
 }) {
   return (
-    <Card className="mx-auto max-w-md text-center">
-      <CardHeader className="items-center">
-        <AlertTriangle className="size-8 text-destructive" aria-hidden="true" />
-        <CardTitle>Gagal memuat data</CardTitle>
-        <CardDescription>
-          Terjadi kendala saat mengambil data dari database. Silakan coba muat ulang.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button type="button" onClick={reset}>
-          Coba Lagi
-        </Button>
-      </CardContent>
-    </Card>
+    <div className="app-surface mx-auto max-w-sm p-6 text-center">
+      <AlertTriangle className="mx-auto size-7 text-destructive" aria-hidden="true" />
+      <h2 className="mt-3 text-[16px] font-semibold text-[var(--lt-text-primary)]">
+        Failed to load data
+      </h2>
+      <button
+        type="button"
+        onClick={reset}
+        className="app-btn-accent mt-4 inline-flex h-10 items-center justify-center px-5 text-[13px] font-semibold"
+      >
+        Retry
+      </button>
+    </div>
   );
 }
