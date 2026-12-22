@@ -228,25 +228,19 @@ function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number) {
   return chord / REST_ROPE_LEN;
 }
 
-/** Keeps the two cloth strips from overlapping without forcing a symmetrical outward V. */
+/** Keeps left/right cloth strips strictly uncrossed without forcing a wide outward V. */
 function separateStraps(left: Node[], right: Node[]) {
   for (let i = 1; i < SEGMENTS; i++) {
     const t = i / SEGMENTS;
-    // Taper minimum separation near the crimp cap where both ends enter the metal housing.
+    // Taper minimum horizontal gap near the crimp cap where both ends enter the metal housing.
     const minSep = STRAP_GAP * 2 + (MIN_STRAP_SEP - STRAP_GAP * 2) * (1 - t * t);
     const l = left[i];
     const r = right[i];
-    const dx = r.x - l.x;
-    const dy = r.y - l.y;
-    const dist = Math.hypot(dx, dy) || 1e-4;
-    if (dist < minSep) {
-      const push = (minSep - dist) * 0.5;
-      const nx = dx / dist;
-      const ny = dy / dist;
-      l.x -= nx * push;
-      l.y -= ny * push;
-      r.x += nx * push;
-      r.y += ny * push;
+    const gap = r.x - l.x;
+    if (gap < minSep) {
+      const push = (minSep - gap) * 0.5;
+      l.x -= push;
+      r.x += push;
     }
   }
 }
@@ -422,17 +416,19 @@ export function IdCard() {
     function step() {
       const h2 = STEP * STEP;
       if (drag) {
-        const follow = 0.52;
+        const follow = 0.34;
+        const maxStep = 14;
         const prevRx = sim.rx;
         const prevRy = sim.ry;
         const prevPhi = sim.phi;
 
-        sim.rx += (drag.targetRx - sim.rx) * follow;
-        sim.ry += (drag.targetRy - sim.ry) * follow;
+        // Limit extreme single-frame pointer leaps so the woven straps never whip-snap.
+        sim.rx += clamp((drag.targetRx - sim.rx) * follow, -maxStep, maxStep);
+        sim.ry += clamp((drag.targetRy - sim.ry) * follow, -maxStep, maxStep);
 
         const velTilt = clamp(-drag.vx * 0.00018, -0.26, 0.26);
         const desiredPhi = clamp(drag.targetPhi + velTilt, -MAX_SWING, MAX_SWING);
-        sim.phi += (desiredPhi - sim.phi) * 0.24;
+        sim.phi += clamp((desiredPhi - sim.phi) * 0.2, -0.04, 0.04);
 
         sim.rvx = (sim.rx - prevRx) / STEP;
         sim.rvy = (sim.ry - prevRy) / STEP;
@@ -468,18 +464,18 @@ export function IdCard() {
         }
       }
 
-      // Align crimp cap smoothly with the real incoming cloth tangent (no forced snap to anchors).
-      const prevMidX = (chainL[SEGMENTS - 2].x + chainR[SEGMENTS - 2].x) * 0.5;
-      const prevMidY = (chainL[SEGMENTS - 2].y + chainR[SEGMENTS - 2].y) * 0.5;
+      // Align crimp cap smoothly with the upper incoming cloth direction, rate-limited so it never flips.
+      const prevMidX = (chainL[SEGMENTS - 3].x + chainR[SEGMENTS - 3].x) * 0.5;
+      const prevMidY = (chainL[SEGMENTS - 3].y + chainR[SEGMENTS - 3].y) * 0.5;
       const pivotX = sim.rx;
       const pivotY = RING_Y + sim.ry;
       const tx = prevMidX - pivotX;
       const ty = prevMidY - pivotY;
       const fallbackAngle = capEndpoints(sim.rx, sim.ry).capAngle;
-      const rawTangent = Math.hypot(tx, ty) > 4 ? Math.atan2(tx, -ty) : fallbackAngle;
-      // Blend predominantly with real incoming cloth tangent and lightly toward anchor axis.
-      const desiredCap = clamp(rawTangent * 0.78 + fallbackAngle * 0.22, -0.95, 0.95);
-      capAngle += (desiredCap - capAngle) * 0.22;
+      // Guard atan2 against the ±180° flip if cloth briefly dips near pivotY during a hard whip.
+      const rawTangent = ty < -8 ? Math.atan2(tx, -ty) : fallbackAngle;
+      const desiredCap = clamp(rawTangent * 0.72 + fallbackAngle * 0.28, -0.95, 0.95);
+      capAngle += clamp((desiredCap - capAngle) * 0.14, -0.022, 0.022);
 
       const ends = capEndpoints(sim.rx, sim.ry, capAngle);
       ratioL = stepStrapChain(chainL, ends.anchorL, ends.endL, h2);
@@ -612,16 +608,11 @@ export function IdCard() {
       );
     }
 
-    function snapToRest() {
-      sim.rx = 0;
-      sim.ry = 0;
+    function settleToIdle() {
+      // Zero velocities only — keep exact final coordinates so sleep has literally 0px jump.
       sim.rvx = 0;
       sim.rvy = 0;
-      sim.phi = 0;
       sim.omega = 0;
-      ratioL = 1;
-      ratioR = 1;
-      // Never teleport the straps back to a forced straight V; freeze their settled cloth curve in place.
       for (let i = 0; i <= SEGMENTS; i++) {
         chainL[i].px = chainL[i].x;
         chainL[i].py = chainL[i].y;
@@ -643,23 +634,23 @@ export function IdCard() {
       if (steps === 6) acc = 0;
 
       const { phiDeg, settled } = updateView(dt);
-      // Sleep strictly when real motion stops — never force a premature snap back to rest.
+      // Sleep only when every motion component has naturally decayed to imperceptible rest.
       const isCalm =
         !drag &&
         settled &&
-        Math.abs(sim.rx) < 0.15 &&
-        Math.abs(sim.ry) < 0.15 &&
-        Math.abs(sim.rvx) < 1.5 &&
-        Math.abs(sim.rvy) < 1.5 &&
-        Math.abs(sim.phi) < 0.002 &&
-        Math.abs(sim.omega) < 0.02 &&
-        strapMotionEnergy() < 0.15;
+        Math.abs(sim.rx) < 0.06 &&
+        Math.abs(sim.ry) < 0.06 &&
+        Math.abs(sim.rvx) < 0.8 &&
+        Math.abs(sim.rvy) < 0.8 &&
+        Math.abs(sim.phi) < 0.001 &&
+        Math.abs(sim.omega) < 0.01 &&
+        strapMotionEnergy() < 0.08;
 
       calmFrames = isCalm ? calmFrames + 1 : 0;
-      if (calmFrames > 18) {
+      if (calmFrames > 24) {
         calmFrames = 0;
-        snapToRest();
-        render(0);
+        settleToIdle();
+        render(phiDeg);
         raf = 0;
         return;
       }
@@ -811,7 +802,7 @@ export function IdCard() {
       width = container.clientWidth;
       cardH = width * CARD_RATIO;
       rodLen = CLIP_DROP + cardH / 2;
-      if (!raf) render(0);
+      if (!raf) render((sim.phi * 180) / Math.PI);
     });
     resize.observe(container);
 
