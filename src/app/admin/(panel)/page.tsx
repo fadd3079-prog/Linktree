@@ -23,12 +23,9 @@ import {
 } from "@/components/ui/table";
 import {
   getDashboardStats,
-  getOverviewVisitorStats,
-  isValidIsoDate,
-  RANGE_LABELS,
-  type RangeKey,
+  parseRangeParams,
 } from "@/features/analytics/queries";
-import { formatNumber, formatPercent, shortDayLabel } from "@/lib/analytics/utils";
+import { formatNumber, formatPercent, formatShortDate, shortDayLabel } from "@/lib/analytics/utils";
 import { cn } from "@/lib/utils";
 
 const DashboardCharts = nextDynamic(
@@ -36,41 +33,27 @@ const DashboardCharts = nextDynamic(
   { loading: () => <SectionSpinner height="h-[260px]" /> },
 );
 
-const RANGES: RangeKey[] = ["today", "7d", "30d", "90d", "all", "custom"];
-
 export default async function DashboardPage({
   searchParams,
 }: {
   searchParams: Promise<{ range?: string; bots?: string; from?: string; to?: string }>;
 }) {
   const params = await searchParams;
-  const rawRange = RANGES.includes(params.range as RangeKey) ? (params.range as RangeKey) : "30d";
-  const hasValidCustom =
-    rawRange === "custom" && isValidIsoDate(params.from) && isValidIsoDate(params.to);
-  const range: RangeKey = rawRange === "custom" && !hasValidCustom ? "30d" : rawRange;
-  const includeBots = params.bots === "1";
+  const { range, includeBots, customFrom, customTo, rangeTag } = parseRangeParams(params);
 
-  const stats = await getDashboardStats(
-    range,
-    includeBots,
-    hasValidCustom ? params.from : undefined,
-    hasValidCustom ? params.to : undefined,
-  );
-  const visitorStats = await getOverviewVisitorStats(
-    stats.meta.from,
-    stats.meta.to,
-    includeBots,
-  );
+  const stats = await getDashboardStats(range, includeBots, customFrom, customTo);
+  const { visitorStats } = stats;
 
-  const rangeTag =
-    range === "custom" && stats.meta.startDate && stats.meta.endDate
-      ? `${stats.meta.startDate} – ${stats.meta.endDate}`
-      : RANGE_LABELS[range];
+  const isPartialVisitorWindow = Boolean(
+    visitorStats.dataStartDate &&
+      (!stats.meta.startDate || stats.meta.startDate < visitorStats.dataStartDate),
+  );
+  const visitorRangeTag = isPartialVisitorWindow && visitorStats.dataStartDate
+    ? `Since ${formatShortDate(visitorStats.dataStartDate)}`
+    : rangeTag;
 
   const clickRate =
-    visitorStats.pageViews > 0
-      ? formatPercent((stats.kpi.totalClicks / visitorStats.pageViews) * 100)
-      : "—";
+    visitorStats.clickRate !== null ? formatPercent(visitorStats.clickRate) : "—";
 
   const kpis = [
     {
@@ -95,13 +78,13 @@ export default async function DashboardPage({
       label: "Page Views",
       value: formatNumber(visitorStats.pageViews),
       icon: Eye,
-      tag: rangeTag,
+      tag: visitorRangeTag,
     },
     {
       label: "Click Rate",
       value: clickRate,
       icon: Percent,
-      tag: visitorStats.pageViews > 0 ? "CTR" : "No views",
+      tag: visitorStats.viewSessions > 0 ? visitorRangeTag : "No views",
     },
     {
       label: "Active Links",
@@ -134,11 +117,21 @@ export default async function DashboardPage({
         <AdminPageHeader
           title="Overview"
           badge={
-            typeof stats.botCount === "number" && !includeBots && stats.botCount > 0 ? (
-              <span className="rounded-full bg-[var(--lt-badge-bg)] px-3 py-1 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
-                {formatNumber(stats.botCount)} bots filtered
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[var(--lt-badge-bg)] px-3 py-1 text-[11px] font-medium text-[var(--lt-text-secondary)]">
+                {rangeTag}
               </span>
-            ) : null
+              {!includeBots && (stats.botCount ?? 0) > 0 ? (
+                <span className="rounded-full bg-[var(--lt-badge-bg)] px-3 py-1 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
+                  {formatNumber(stats.botCount ?? 0)} bots filtered
+                </span>
+              ) : null}
+              {(stats.devCount ?? 0) > 0 ? (
+                <span className="rounded-full bg-[var(--lt-badge-bg)] px-3 py-1 text-[11px] font-medium text-[var(--lt-text-secondary)] tabular-nums">
+                  {formatNumber(stats.devCount ?? 0)} local excluded
+                </span>
+              ) : null}
+            </div>
           }
         />
         <DateRangeFilter
@@ -179,7 +172,7 @@ export default async function DashboardPage({
               Top Traffic Sources
             </h3>
             <Link
-              href="/admin/visitors"
+              href={`/admin/visitors?range=${encodeURIComponent(range)}${includeBots ? "&bots=1" : ""}${customFrom && customTo ? `&from=${customFrom}&to=${customTo}` : ""}`}
               className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--lt-text-secondary)] transition hover:text-[var(--lt-text-primary)]"
             >
               Details
@@ -263,7 +256,7 @@ export default async function DashboardPage({
             </span>
           </div>
           <Link
-            href="/admin/logs"
+            href={`/admin/logs?range=${encodeURIComponent(range)}${includeBots ? "&bots=1" : ""}${customFrom && customTo ? `&from=${customFrom}&to=${customTo}` : ""}`}
             className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--lt-text-secondary)] transition hover:text-[var(--lt-text-primary)]"
           >
             View all

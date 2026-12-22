@@ -19,11 +19,15 @@ export function DateRangeFilter({
   includeBots,
   startDate,
   endDate,
+  basePath = "/admin",
+  showBotsToggle = true,
 }: {
   range: string;
   includeBots: boolean;
   startDate: string;
   endDate: string;
+  basePath?: string;
+  showBotsToggle?: boolean;
 }) {
   const router = useRouter();
   const [showCustom, setShowCustom] = useState(range === "custom");
@@ -39,7 +43,7 @@ export function DateRangeFilter({
       query.set("to", params.to);
     }
     if (params.bots) query.set("bots", "1");
-    router.push(`/admin?${query.toString()}`);
+    router.push(`${basePath}?${query.toString()}`);
   }
 
   function applyCustom(event: React.FormEvent) {
@@ -100,26 +104,28 @@ export function DateRangeFilter({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            navigate({
-              range,
-              bots: !includeBots,
-              from: range === "custom" ? from : undefined,
-              to: range === "custom" ? to : undefined,
-            })
-          }
-          aria-pressed={includeBots}
-          className={cn(
-            "inline-flex h-11 items-center justify-center rounded-[var(--lt-radius-control)] px-3.5 text-[13px] font-medium transition",
-            includeBots
-              ? "border border-amber-500/45 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-              : "app-control text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
-          )}
-        >
-          {includeBots ? "Bots included" : "Include bots"}
-        </button>
+        {showBotsToggle ? (
+          <button
+            type="button"
+            onClick={() =>
+              navigate({
+                range,
+                bots: !includeBots,
+                from: range === "custom" ? from : undefined,
+                to: range === "custom" ? to : undefined,
+              })
+            }
+            aria-pressed={includeBots}
+            className={cn(
+              "inline-flex h-11 items-center justify-center rounded-[var(--lt-radius-control)] px-3.5 text-[13px] font-medium transition",
+              includeBots
+                ? "border border-amber-500/45 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                : "app-control text-[var(--lt-text-secondary)] hover:text-[var(--lt-text-primary)]",
+            )}
+          >
+            {includeBots ? "Bots included" : "Include bots"}
+          </button>
+        ) : null}
       </div>
 
       {showCustom ? (

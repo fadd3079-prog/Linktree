@@ -4,6 +4,8 @@ import type { NextRequest } from "next/server";
 import { UAParser } from "ua-parser-js";
 import {
   detectBot,
+  isLocalIp,
+  isLocalUrl,
   normalizeBrowserLabel,
   normalizeDeviceLabel,
   normalizeOsLabel,
@@ -48,6 +50,19 @@ export function extractClientIp(request: NextRequest): string {
     }
   }
   return "unknown";
+}
+
+export function isDevOrLocalRequest(request: NextRequest, ip: string): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  if (isLocalIp(ip)) return true;
+  const hostname = request.nextUrl.hostname.toLowerCase();
+  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]") {
+    return true;
+  }
+  const hostHeader = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (hostHeader === "localhost" || hostHeader === "127.0.0.1") return true;
+  if (isLocalUrl(request.headers.get("origin"))) return true;
+  return false;
 }
 
 export function sanitizeLogUrl(rawUrl: string | null | undefined): string {

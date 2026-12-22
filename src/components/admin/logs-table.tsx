@@ -36,7 +36,7 @@ const columns: ColumnDef<ClickLog>[] = [
     accessorKey: "timestamp",
     header: "Time (WIB)",
     cell: ({ row }) => (
-      <span className="text-[12px] whitespace-nowrap text-[var(--lt-text-secondary)] tabular-nums">
+      <span className="block text-[12px] whitespace-nowrap text-[var(--lt-text-secondary)] tabular-nums">
         {row.original.time_wib}
       </span>
     ),
@@ -45,32 +45,45 @@ const columns: ColumnDef<ClickLog>[] = [
     accessorKey: "title",
     header: "Link",
     cell: ({ row }) => (
-      <span className="block max-w-52 truncate text-[13px] font-medium" title={row.original.title}>
-        {row.original.title}
-      </span>
+      <div className="min-w-0 max-w-[240px]">
+        <span className="block truncate text-[13px] font-medium text-[var(--lt-text-primary)]" title={row.original.title}>
+          {row.original.title}
+        </span>
+        {row.original.referer ? (
+          <span
+            className="block truncate text-[11px] text-[var(--lt-text-secondary)]"
+            title={row.original.referer}
+          >
+            {row.original.referer}
+          </span>
+        ) : null}
+      </div>
     ),
   },
-  { accessorKey: "device", header: "Device" },
-  { accessorKey: "browser", header: "Browser" },
-  { accessorKey: "os", header: "OS" },
+  {
+    id: "client",
+    header: "Client",
+    accessorFn: (row) => `${row.browser} ${row.os} ${row.device}`,
+    cell: ({ row }) => (
+      <div className="min-w-0 max-w-[180px]">
+        <span className="block truncate text-[12.5px] text-[var(--lt-text-primary)]">
+          {row.original.browser} / {row.original.os}
+        </span>
+        <span className="block text-[11px] text-[var(--lt-text-secondary)]">
+          {row.original.device}
+        </span>
+      </div>
+    ),
+  },
   {
     accessorKey: "ip",
     header: "IP",
     cell: ({ row }) => (
-      <span className="font-mono text-[12px] whitespace-nowrap text-[var(--lt-text-secondary)]">
-        {row.original.ip}
-      </span>
-    ),
-  },
-  {
-    accessorKey: "referer",
-    header: "Referrer",
-    cell: ({ row }) => (
       <span
-        className="block max-w-44 truncate text-[12px] text-[var(--lt-text-secondary)]"
-        title={row.original.referer || "-"}
+        className="block max-w-[148px] truncate font-mono text-[12px] text-[var(--lt-text-secondary)]"
+        title={row.original.ip}
       >
-        {row.original.referer || "-"}
+        {row.original.ip}
       </span>
     ),
   },
@@ -80,7 +93,7 @@ const columns: ColumnDef<ClickLog>[] = [
     cell: ({ row }) => (
       <span
         className={cn(
-          "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+          "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap",
           row.original.is_bot
             ? "bg-destructive/12 text-destructive"
             : "bg-[var(--lt-badge-bg)] text-[var(--lt-text-primary)]",
@@ -164,6 +177,7 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
   });
 
   const filteredCount = table.getFilteredRowModel().rows.length;
+  const pageRows = table.getRowModel().rows;
 
   return (
     <div className="space-y-4">
@@ -212,19 +226,26 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
         </span>
       </div>
 
-      <div className="app-surface overflow-x-auto">
-        <Table>
+      {/* Desktop compact table — all 5 columns fit cleanly without horizontal clipping */}
+      <div className="app-surface hidden overflow-hidden md:block">
+        <Table className="w-full table-auto">
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id} className="border-[var(--lt-border-subtle)] hover:bg-transparent">
                 {group.headers.map((header) => (
                   <TableHead
                     key={header.id}
-                    className="text-[12px] font-medium text-[var(--lt-text-secondary)]"
+                    className={cn(
+                      "px-4 text-[12px] font-medium text-[var(--lt-text-secondary)] first:pl-5 last:pr-5",
+                      header.id === "is_bot" && "w-[96px] text-right",
+                    )}
                   >
                     <button
                       type="button"
-                      className="flex min-h-[36px] items-center gap-1 whitespace-nowrap hover:text-[var(--lt-text-primary)]"
+                      className={cn(
+                        "inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap hover:text-[var(--lt-text-primary)]",
+                        header.id === "is_bot" && "ml-auto",
+                      )}
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}
@@ -236,19 +257,25 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.map((row) => (
+            {pageRows.map((row) => (
               <TableRow
                 key={row.id}
                 className="border-[var(--lt-border-subtle)] hover:bg-[var(--lt-surface-card-hover)]"
               >
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className="whitespace-nowrap">
+                  <TableCell
+                    key={cell.id}
+                    className={cn(
+                      "px-4 py-3 align-middle first:pl-5 last:pr-5",
+                      cell.column.id === "is_bot" && "text-right",
+                    )}
+                  >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}
               </TableRow>
             ))}
-            {table.getRowModel().rows.length === 0 ? (
+            {pageRows.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
@@ -260,6 +287,55 @@ export function LogsTable({ logs }: { logs: ClickLog[] }) {
             ) : null}
           </TableBody>
         </Table>
+      </div>
+
+      {/* Mobile stacked rows — readable without sideways scrolling */}
+      <div className="space-y-3 md:hidden">
+        {pageRows.map((row) => {
+          const log = row.original;
+          return (
+            <article key={row.id} className="app-surface-sm space-y-2 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate text-[13.5px] font-semibold text-[var(--lt-text-primary)]">
+                    {log.title}
+                  </h3>
+                  <p className="mt-0.5 text-[11.5px] text-[var(--lt-text-secondary)] tabular-nums">
+                    {log.time_wib}
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                    log.is_bot
+                      ? "bg-destructive/12 text-destructive"
+                      : "bg-[var(--lt-badge-bg)] text-[var(--lt-text-primary)]",
+                  )}
+                >
+                  {log.is_bot ? "Bot" : "Visitor"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--lt-border-subtle)] pt-2 text-[12px] text-[var(--lt-text-secondary)]">
+                <span>
+                  {log.device} · {log.browser} / {log.os}
+                </span>
+                <span className="max-w-full truncate font-mono text-[11.5px]" title={log.ip}>
+                  {log.ip}
+                </span>
+              </div>
+              {log.referer ? (
+                <p className="truncate text-[11.5px] text-[var(--lt-text-secondary)]" title={log.referer}>
+                  {log.referer}
+                </p>
+              ) : null}
+            </article>
+          );
+        })}
+        {pageRows.length === 0 ? (
+          <div className="app-surface-sm py-12 text-center text-[13px] text-[var(--lt-text-secondary)]">
+            No matching logs.
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">

@@ -4,7 +4,6 @@ import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { revalidateAdminViews } from "@/features/analytics/actions";
 import { cn } from "@/lib/utils";
 
 export function RefreshButton() {
@@ -22,12 +21,9 @@ export function RefreshButton() {
   function reload() {
     if (pending) return;
     didTriggerRef.current = true;
-    startTransition(async () => {
-      try {
-        await revalidateAdminViews();
-      } catch {
-        // Still attempt client refresh even if action fails transiently.
-      }
+    // Admin routes are force-dynamic with no-store queries, so router.refresh() fetches
+    // fresh live data in one roundtrip without blocking navigation behind a Server Action.
+    startTransition(() => {
       router.refresh();
     });
   }

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -20,8 +21,8 @@ export function safeInternalPath(value: string | null | undefined, fallback = "/
   return trimmed;
 }
 
-/** Verifikasi user Supabase Auth + allowlist public.admin_users (fail-closed). */
-export async function getAdminContext(): Promise<AdminContext | null> {
+/** Memoized per-request Supabase Auth + allowlist check (fail-closed). */
+export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -44,9 +45,12 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     role: data.role,
     displayName: data.display_name || "Admin",
   };
-}
+});
 
 export async function requireAdmin(nextPath = "/admin"): Promise<AdminContext> {
+  const context = await getAdminContext();
+  if (context) return context;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -54,11 +58,7 @@ export async function requireAdmin(nextPath = "/admin"): Promise<AdminContext> {
   if (!user) {
     redirect(`/admin/login?next=${encodeURIComponent(safeInternalPath(nextPath))}`);
   }
-  const context = await getAdminContext();
-  if (!context) {
-    redirect("/admin/login?error=forbidden");
-  }
-  return context;
+  redirect("/admin/login?error=forbidden");
 }
 
 /** Untuk server action/API: lempar error generik bila bukan admin. */

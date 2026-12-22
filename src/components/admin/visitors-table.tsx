@@ -56,7 +56,13 @@ function csvCell(value: unknown): string {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
-export function VisitorsTable({ events }: { events: VisitorEvent[] }) {
+export function VisitorsTable({
+  events,
+  showKindFilter = true,
+}: {
+  events: VisitorEvent[];
+  showKindFilter?: boolean;
+}) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "created_at", desc: true }]);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
@@ -258,18 +264,20 @@ export function VisitorsTable({ events }: { events: VisitorEvent[] }) {
           </SelectContent>
         </Select>
 
-        <Select value={kind} onValueChange={(v) => setKind((v ?? "all") as typeof kind)}>
-          <SelectTrigger className="min-w-[116px] flex-1 sm:w-32 sm:flex-none" aria-label="Traffic type">
-            <SelectValue>
-              {kind === "all" ? "All" : kind === "people" ? "People" : "Bots"}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            <SelectItem value="people">People</SelectItem>
-            <SelectItem value="bots">Bots</SelectItem>
-          </SelectContent>
-        </Select>
+        {showKindFilter ? (
+          <Select value={kind} onValueChange={(v) => setKind((v ?? "all") as typeof kind)}>
+            <SelectTrigger className="min-w-[116px] flex-1 sm:w-32 sm:flex-none" aria-label="Traffic type">
+              <SelectValue>
+                {kind === "all" ? "All" : kind === "people" ? "People" : "Bots"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="people">People</SelectItem>
+              <SelectItem value="bots">Bots</SelectItem>
+            </SelectContent>
+          </Select>
+        ) : null}
 
         <button
           type="button"

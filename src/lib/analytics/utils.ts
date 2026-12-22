@@ -8,6 +8,33 @@ export function detectBot(userAgent: string): boolean {
   return BOT_UA_PATTERN.test(userAgent);
 }
 
+const LOCAL_IP_SET = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1", "0.0.0.0", "localhost"]);
+const LOCAL_URL_RE = /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?(\/|$)/i;
+
+export function isLocalIp(ip: string | null | undefined): boolean {
+  if (!ip) return false;
+  return LOCAL_IP_SET.has(ip.trim().toLowerCase());
+}
+
+export function isLocalUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return LOCAL_URL_RE.test(url.trim());
+}
+
+export function isLocalTrafficEvent(row: {
+  ip?: string | null;
+  origin?: string | null;
+  referer?: string | null;
+  referrer?: string | null;
+}): boolean {
+  return (
+    isLocalIp(row.ip) ||
+    isLocalUrl(row.origin) ||
+    isLocalUrl(row.referer) ||
+    isLocalUrl(row.referrer)
+  );
+}
+
 /**
  * Semua pemformatan WIB memakai Intl dengan timeZone eksplisit.
  * DILARANG menambah offset +7 jam manual: server lokal berjalan di zona

@@ -7,6 +7,8 @@ import { HexAvatar } from "@/components/hex-avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getAdminContext } from "@/lib/auth/admin";
 
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage() {
   const admin = await getAdminContext();
   if (admin) {

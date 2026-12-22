@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   computeVisitorKey,
   extractClientIp,
+  isDevOrLocalRequest,
   parseRequestAgent,
   sanitizeLogUrl,
 } from "@/lib/analytics/request";
@@ -64,6 +65,9 @@ export async function POST(request: NextRequest) {
   const now = new Date();
   const nowMs = now.getTime();
   const ip = extractClientIp(request);
+  if (isDevOrLocalRequest(request, ip)) {
+    return NextResponse.json({ success: true, ignored: "dev" });
+  }
   if (isRateLimited(ip, nowMs)) {
     return NextResponse.json({ success: false }, { status: 429 });
   }

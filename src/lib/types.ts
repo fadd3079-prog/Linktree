@@ -54,6 +54,7 @@ export type DashboardStats = {
   timezone: string;
   generatedAt: string;
   botCount?: number;
+  devCount?: number;
   kpi: {
     totalClicks: number;
     uniqueVisitors: number;

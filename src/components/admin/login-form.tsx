@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -32,7 +32,6 @@ function getInitialError(code: string | null): string {
 }
 
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [mode, setMode] = useState<"login" | "forgot">("login");
   const [busy, setBusy] = useState(false);
@@ -50,20 +49,22 @@ export function LoginForm() {
       const { error } = await supabase.auth.signInWithPassword(values);
       if (error) {
         setErrorMsg("Invalid email or password.");
+        setBusy(false);
         return;
       }
 
       const access = await checkAdminAccess();
       if (!access.ok) {
         setErrorMsg("This account does not have admin access.");
+        setBusy(false);
         return;
       }
 
-      router.replace(safeNext(searchParams.get("next")));
-      router.refresh();
+      // Full navigation ensures fresh Supabase auth cookies reach the server without RSC cache races.
+      window.location.assign(safeNext(searchParams.get("next")));
+      return;
     } catch {
       setErrorMsg("Unable to sign in. Please try again.");
-    } finally {
       setBusy(false);
     }
   }
