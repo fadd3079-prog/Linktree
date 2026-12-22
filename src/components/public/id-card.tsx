@@ -58,6 +58,13 @@ const MIN_RY = -84;
 const STRAP_TEXT = "FADD GRAPHICS  •  ".repeat(8);
 const CARD_RADIUS_STYLE = { borderRadius: "4.84% / 7.6%" } as const;
 
+/** Unified overhead studio key light (upper-left, forward). Drives gloss, rim, and all shadows. */
+const LIGHT_X = -0.32;
+const LIGHT_Y = -0.48;
+const LIGHT_Z = Math.sqrt(1 - LIGHT_X * LIGHT_X - LIGHT_Y * LIGHT_Y);
+const SHADOW_DIR_X = -LIGHT_X / LIGHT_Z;
+const SHADOW_DIR_Y = -LIGHT_Y / LIGHT_Z;
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -260,9 +267,12 @@ const REST_HARDWARE = `translate(0 ${RING_Y})`;
 export function IdCard() {
   const containerRef = useRef<HTMLDivElement>(null);
   const rigRef = useRef<HTMLDivElement>(null);
+  const shadowNearRef = useRef<HTMLDivElement>(null);
+  const shadowFarRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const strapLeftRef = useRef<SVGPathElement>(null);
   const strapRightRef = useRef<SVGPathElement>(null);
+  const strapShadowGroupRef = useRef<SVGGElement>(null);
   const shadowLeftRef = useRef<SVGUseElement>(null);
   const shadowRightRef = useRef<SVGUseElement>(null);
   const strapGroupLRef = useRef<SVGGElement>(null);
@@ -270,6 +280,10 @@ export function IdCard() {
   const capRef = useRef<SVGGElement>(null);
   const ringRef = useRef<SVGGElement>(null);
   const clipRef = useRef<SVGGElement>(null);
+  const capShadowRef = useRef<SVGGElement>(null);
+  const ringShadowRef = useRef<SVGGElement>(null);
+  const clipShadowRef = useRef<SVGGElement>(null);
+  const hwShadowGroupRef = useRef<SVGGElement>(null);
 
   useEffect(() => {
     const nodes = {
@@ -285,9 +299,12 @@ export function IdCard() {
     if (Object.values(nodes).some((node) => !node)) return;
     const container = nodes.container as HTMLDivElement;
     const rig = nodes.rig as HTMLDivElement;
+    const shadowNear = shadowNearRef.current;
+    const shadowFar = shadowFarRef.current;
     const card = nodes.card as HTMLDivElement;
     const strapLeft = nodes.strapLeft as SVGPathElement;
     const strapRight = nodes.strapRight as SVGPathElement;
+    const strapShadowGroup = strapShadowGroupRef.current;
     const shadowLeft = shadowLeftRef.current;
     const shadowRight = shadowRightRef.current;
     const strapGroupL = strapGroupLRef.current;
@@ -295,6 +312,10 @@ export function IdCard() {
     const cap = nodes.cap as SVGGElement;
     const ring = nodes.ring as SVGGElement;
     const clip = nodes.clip as SVGGElement;
+    const capShadow = capShadowRef.current;
+    const ringShadow = ringShadowRef.current;
+    const clipShadow = clipShadowRef.current;
+    const hwShadowGroup = hwShadowGroupRef.current;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       card.style.cursor = "default";
@@ -344,7 +365,7 @@ export function IdCard() {
     } | null = null;
 
     const hover = { active: false, hx: 50, hy: 50 };
-    const view = { tiltX: 0, tiltY: 0, lift: 0 };
+    const view = { tiltX: 0, tiltY: 0, lift: 0, z: 0 };
 
     let raf = 0;
     let last = 0;
@@ -486,24 +507,40 @@ export function IdCard() {
     function updateView(dt: number) {
       const phiDeg = (sim.phi * 180) / Math.PI;
       const hoverOn = hover.active && !drag;
-      const dragVelX = drag ? clamp(drag.vx / 210, -8, 8) : clamp(sim.rvx / 230, -6, 6);
-      const dragVelY = drag ? clamp(drag.vy / 260, -5, 5) : clamp(sim.rvy / 280, -4, 4);
+      const dragVelX = drag ? clamp(drag.vx / 170, -14, 14) : clamp(sim.rvx / 170, -13, 13);
+      const dragVelY = drag ? clamp(drag.vy / 220, -10, 10) : clamp(sim.rvy / 210, -10, 10);
 
-      // Physical card tilt: driven by pointer on desktop hover, and motion/weight on touch.
-      const targetTiltX = hoverOn
-        ? (0.5 - hover.hy / 100) * 14
-        : clamp(-sim.ry * 0.032 + dragVelY * 0.55, -8, 8);
-      const targetTiltY = hoverOn
-        ? (hover.hx / 100 - 0.5) * 17
-        : clamp(sim.omega * 2.1 + dragVelX * 0.65, -10, 10);
-      const targetLift = drag ? 1 : hoverOn ? 0.55 : 0;
+      // Physical 3D torque from grip corner, pendulum inertia, and vertical pull tension.
+      let targetTiltX: number;
+      let targetTiltY: number;
+      if (hoverOn) {
+        targetTiltX = (0.5 - hover.hy / 100) * 18;
+        targetTiltY = (hover.hx / 100 - 0.5) * 22;
+      } else if (drag) {
+        const gripU = clamp(drag.u / Math.max(width * 0.5, 1), -1, 1);
+        const gripV = clamp((drag.v - CLIP_DROP) / Math.max(cardH, 1), 0, 1);
+        const pullMag = clamp(Math.hypot(sim.rx, Math.max(0, sim.ry)) / 220, 0, 1);
+        // Pulling a lower corner lifts that corner toward the viewer in 3D space.
+        targetTiltX = clamp((gripV - 0.35) * 18 * pullMag + dragVelY * 0.68 - sim.ry * 0.028, -17, 17);
+        targetTiltY = clamp(gripU * 19 * (0.45 + pullMag * 0.55) + dragVelX * 0.72 + sim.omega * 2.2, -21, 21);
+      } else {
+        targetTiltX = clamp(-sim.ry * 0.045 + dragVelY * 0.75 + Math.abs(sim.omega) * 1.4, -15, 15);
+        targetTiltY = clamp(sim.omega * 3.1 + dragVelX * 0.85, -19, 19);
+      }
 
-      const a = 1 - Math.exp(-dt * (drag ? 18 : 11));
+      const speedBoost = clamp(Math.hypot(sim.rvx, sim.rvy) / 900 + Math.abs(sim.omega) / 6, 0, 0.75);
+      const tiltMag = clamp((Math.abs(targetTiltX) + Math.abs(targetTiltY)) / 32, 0, 1);
+      const targetLift = clamp((drag ? 0.85 : hoverOn ? 0.45 : 0) + speedBoost * 0.45 + tiltMag * 0.28, 0, 1.25);
+      // Forward elevation along Z lifts the hanging card away from the backdrop smoothly.
+      const targetZ = clamp(targetLift * 20, 0, 26);
+
+      const a = 1 - Math.exp(-dt * (drag ? 16 : 9.5));
       let settled = true;
       for (const [k, t] of [
         ["tiltX", targetTiltX],
         ["tiltY", targetTiltY],
         ["lift", targetLift],
+        ["z", targetZ],
       ] as const) {
         view[k] += (t - view[k]) * a;
         if (Math.abs(t - view[k]) > 0.015) settled = false;
@@ -554,58 +591,96 @@ export function IdCard() {
       applyStrapWidths(wL, wR);
 
       const at = `translate(${px.toFixed(2)} ${py.toFixed(2)})`;
-      cap.setAttribute("transform", `${at} rotate(${ends.capDeg.toFixed(2)})`);
+      const capTransform = `${at} rotate(${ends.capDeg.toFixed(2)})`;
+      const clipTransform = `${at} rotate(${phiDeg.toFixed(3)})`;
+      cap.setAttribute("transform", capTransform);
       ring.setAttribute("transform", at);
-      clip.setAttribute("transform", `${at} rotate(${phiDeg.toFixed(3)})`);
+      clip.setAttribute("transform", clipTransform);
 
-      const scale = 1 + view.lift * 0.016;
-      card.style.transform = `rotateX(${view.tiltX.toFixed(2)}deg) rotateY(${view.tiltY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+      // Unified elevation (0 = calm hanging close to wall, 1+ = lifted & angled forward).
+      const elev = clamp(view.z / 24, 0, 1.1);
+      const zCard = view.z;
+      const scale = 1 + elev * 0.018;
+      card.style.transform = `translate3d(0, 0, ${zCard.toFixed(2)}px) rotateX(${view.tiltX.toFixed(2)}deg) rotateY(${view.tiltY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
 
-      // Optical specular reflection against a fixed studio key light (top-left, slightly forward).
-      // Tilting the surface normal shifts the reflection across the plastic card naturally.
+      // Physical surface normal in world space (pitch, yaw, and pendulum roll).
       const yaw = (view.tiltY * Math.PI) / 180;
       const pitch = (view.tiltX * Math.PI) / 180;
       const nx = Math.sin(yaw);
       const ny = -Math.sin(pitch) * Math.cos(yaw);
       const nz = Math.cos(pitch) * Math.cos(yaw);
 
-      // Fixed overhead studio key light (normalized).
-      const lx = -0.26;
-      const ly = -0.44;
-      const lz = 0.86;
-      const ndotl = clamp(nx * lx + ny * ly + nz * lz, 0, 1);
+      // Specular reflection relative to the fixed upper-left studio light + viewer eye vector.
+      const eyeX = hover.active && !drag ? (hover.hx - 50) / 160 : 0;
+      const eyeY = hover.active && !drag ? (hover.hy - 50) / 160 : 0;
+      const ndotl = clamp(nx * LIGHT_X + ny * LIGHT_Y + nz * LIGHT_Z, 0, 1);
 
-      // Half-vector reflection position maps smoothly onto the card surface (not glued to mouse).
-      const gx = clamp(14 - nx * 165 - Math.sin(sim.phi) * 48, -42, 72);
-      const hx = clamp(32 - nx * 140 - Math.sin(sim.phi) * 28, 6, 94);
-      const hy = clamp(24 + ny * 120 - clamp(sim.ry * 0.06, -12, 12), 4, 88);
-      const specAng = clamp(118 - phiDeg * 0.45 + view.tiltY * 0.65, 96, 140);
-
-      // Calm resting reflection; rises smoothly & tastefully when angled toward the light.
-      const motionBoost = clamp(
-        (Math.abs(view.tiltX) + Math.abs(view.tiltY)) / 24 + Math.abs(phiDeg) / 55,
+      // Smooth reflected half-vector shifts the sheen naturally across the plastic laminate.
+      const hx = clamp(32 - (nx + eyeX * 0.45) * 145 - Math.sin(sim.phi) * 32, 4, 96);
+      const hy = clamp(24 + (ny - eyeY * 0.35) * 130 - clamp(sim.ry * 0.07, -14, 14), 4, 92);
+      const gx = clamp(28 - (nx + eyeX * 0.35) * 155 - Math.sin(sim.phi) * 52 + ny * 32, -26, 118);
+      const specAng = clamp(122 - phiDeg * 0.55 + view.tiltY * 0.9 - view.tiltX * 0.45, 92, 152);
+      const tiltEnergy = clamp(
+        (Math.abs(view.tiltX) + Math.abs(view.tiltY)) / 28 + Math.abs(phiDeg) / 50 + elev * 0.25,
         0,
         1,
       );
-      const glossAlpha = clamp(0.14 + motionBoost * 0.24 + (ndotl - 0.8) * 0.28, 0.10, 0.42);
-      const holoAlpha = clamp(0.03 + motionBoost * 0.21, 0.02, 0.24);
-      const rimAlpha = clamp(0.08 + motionBoost * 0.18, 0.06, 0.26);
+      const bandW = clamp(21 + tiltEnergy * 10, 20, 32);
+
+      // Calm resting reflection; builds cleanly when angled into the light without washing out photo/text.
+      const sheenAlpha = clamp(0.11 + tiltEnergy * 0.20 + (ndotl - 0.8) * 0.24, 0.08, 0.34);
+      const glossAlpha = clamp(0.14 + tiltEnergy * 0.28 + Math.max(0, ndotl - 0.72) * 0.32, 0.11, 0.46);
+      const holoAlpha = clamp(0.025 + tiltEnergy * 0.22, 0.02, 0.24);
+      const rimAlpha = clamp(0.14 + tiltEnergy * 0.26, 0.12, 0.38);
+      const rimAng = clamp(126 + Math.atan2(ny - LIGHT_Y, nx - LIGHT_X) * 18 - phiDeg * 0.4, 95, 165);
 
       card.style.setProperty("--idc-hx", hx.toFixed(2));
       card.style.setProperty("--idc-hy", hy.toFixed(2));
       card.style.setProperty("--idc-gx", gx.toFixed(2));
       card.style.setProperty("--idc-ang", `${specAng.toFixed(1)}deg`);
+      card.style.setProperty("--idc-band-w", bandW.toFixed(1));
+      card.style.setProperty("--idc-sheen-a", sheenAlpha.toFixed(3));
       card.style.setProperty("--idc-gloss-a", glossAlpha.toFixed(3));
       card.style.setProperty("--idc-holo-a", holoAlpha.toFixed(3));
       card.style.setProperty("--idc-rim-a", rimAlpha.toFixed(3));
-      card.style.setProperty(
-        "--idc-sx",
-        (-nx * 24 - px * 0.1 - phiDeg * 0.5).toFixed(2),
-      );
-      card.style.setProperty(
-        "--idc-sy",
-        (19 - ny * 10 + Math.max(0, sim.ry) * 0.12).toFixed(2),
-      );
+      card.style.setProperty("--idc-rim-ang", `${rimAng.toFixed(1)}deg`);
+
+      // Unified dynamic cast shadows from the exact same LIGHT_X/Y/Z projection (pure GPU transform+opacity).
+      const cardHeightEff = 20 + zCard * 1.15;
+      const sxNear = cardHeightEff * SHADOW_DIR_X * 0.42 - nx * 8;
+      const syNear = cardHeightEff * SHADOW_DIR_Y * 0.42 + ny * 6;
+      const sxFar = cardHeightEff * SHADOW_DIR_X * 0.92 - nx * 16;
+      const syFar = cardHeightEff * SHADOW_DIR_Y * 0.92 + ny * 10;
+      const cosY = Math.max(0.86, Math.cos(yaw));
+      const cosX = Math.max(0.88, Math.cos(pitch));
+
+      if (shadowNear) {
+        shadowNear.style.transform = `translate3d(${(px + sxNear).toFixed(2)}px, ${(sim.ry + syNear).toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg) scale(${(cosY * (0.985 + elev * 0.015)).toFixed(4)}, ${(cosX * (0.985 + elev * 0.015)).toFixed(4)})`;
+        shadowNear.style.opacity = clamp(0.84 - elev * 0.44, 0.32, 0.86).toFixed(3);
+      }
+      if (shadowFar) {
+        shadowFar.style.transform = `translate3d(${(px + sxFar).toFixed(2)}px, ${(sim.ry + syFar).toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg) scale(${(cosY * (1 + elev * 0.075)).toFixed(4)}, ${(cosX * (1 + elev * 0.075)).toFixed(4)})`;
+        shadowFar.style.opacity = clamp(0.36 + elev * 0.42, 0.32, 0.78).toFixed(3);
+      }
+
+      // Lanyard straps & metal hardware cast matching down-right shadows tied to the same light.
+      const strapDist = 8 + elev * 10;
+      const stx = strapDist * SHADOW_DIR_X;
+      const sty = strapDist * SHADOW_DIR_Y;
+      if (strapShadowGroup) {
+        strapShadowGroup.setAttribute("transform", `translate(${stx.toFixed(2)} ${sty.toFixed(2)})`);
+        strapShadowGroup.style.opacity = clamp(0.86 - elev * 0.30, 0.46, 0.90).toFixed(3);
+      }
+      const hwDist = 5.5 + elev * 4.5;
+      const hwx = hwDist * SHADOW_DIR_X;
+      const hwy = hwDist * SHADOW_DIR_Y;
+      if (hwShadowGroup) {
+        hwShadowGroup.setAttribute("transform", `translate(${hwx.toFixed(2)} ${hwy.toFixed(2)})`);
+        hwShadowGroup.style.opacity = clamp(0.88 - elev * 0.28, 0.48, 0.92).toFixed(3);
+      }
+      if (capShadow) capShadow.setAttribute("transform", capTransform);
+      if (ringShadow) ringShadow.setAttribute("transform", at);
+      if (clipShadow) clipShadow.setAttribute("transform", clipTransform);
     }
 
     function settleToIdle() {
@@ -838,18 +913,39 @@ export function IdCard() {
     <div ref={containerRef} className="pointer-events-none relative z-20 w-full max-w-[480px] select-none">
       <div aria-hidden="true" style={{ height: CARD_TOP }} />
 
+      {/* Wall-plane dynamic cast shadows behind the card (crossfaded near/far, zero blur repaint) */}
+      <div
+        ref={shadowFarRef}
+        aria-hidden="true"
+        style={{ ...CARD_RADIUS_STYLE, top: CARD_TOP, transformOrigin: `50% -${CLIP_DROP}px` }}
+        className="idc-shadow-far pointer-events-none absolute right-0 left-0 aspect-[1280/816] will-change-transform"
+      />
+      <div
+        ref={shadowNearRef}
+        aria-hidden="true"
+        style={{ ...CARD_RADIUS_STYLE, top: CARD_TOP, transformOrigin: `50% -${CLIP_DROP}px` }}
+        className="idc-shadow-near pointer-events-none absolute right-0 left-0 aspect-[1280/816] will-change-transform"
+      />
+
       <div
         ref={rigRef}
         className="pointer-events-none relative w-full will-change-transform"
         style={{ transformOrigin: `50% -${CLIP_DROP}px` }}
       >
-        <div style={{ perspective: 1050 }}>
+        <div style={{ perspective: 920 }}>
           <div
             ref={cardRef}
             style={{ ...CARD_RADIUS_STYLE, transformOrigin: "50% 0%" }}
             className="idc-card pointer-events-auto relative aspect-[1280/816] w-full cursor-grab touch-none will-change-transform"
           >
-            <div style={CARD_RADIUS_STYLE} className="relative h-full w-full overflow-hidden">
+            {/* Layered PVC thickness edges visible when card tilts or swings in 3D */}
+            <div aria-hidden="true" className="idc-edge idc-edge-3" />
+            <div aria-hidden="true" className="idc-edge idc-edge-2" />
+            <div aria-hidden="true" className="idc-edge idc-edge-1" />
+            <div
+              style={{ ...CARD_RADIUS_STYLE, transform: "translateZ(0px)" }}
+              className="relative h-full w-full overflow-hidden"
+            >
               <Image
                 src="/idCard.webp"
                 alt="Mufaddhol — @fadd.fadhol, Fadd Graphics ID card"
@@ -868,7 +964,7 @@ export function IdCard() {
               <div
                 aria-hidden="true"
                 style={CARD_RADIUS_STYLE}
-                className="pointer-events-none absolute inset-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),inset_0_0_0_1px_rgba(255,255,255,0.10)]"
+                className="pointer-events-none absolute inset-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),inset_0_0_0_1px_rgba(255,255,255,0.12),inset_0_-1px_0_rgba(0,0,0,0.22)]"
               />
             </div>
           </div>
@@ -898,10 +994,34 @@ export function IdCard() {
           </linearGradient>
         </defs>
 
-        {/* Soft cast shadow of both straps */}
-        <g fill="none" stroke="rgba(0,0,0,0.28)" transform="translate(1.5 3)">
+        {/* Dynamic cast shadow of both straps aligned to the shared studio key light */}
+        <g
+          ref={strapShadowGroupRef}
+          fill="none"
+          stroke="var(--lt-strap-shadow)"
+          transform="translate(3.1 4.7)"
+        >
           <use ref={shadowLeftRef} href="#idc-strap-l" strokeWidth={STRAP_BASE_W + 1.2} />
           <use ref={shadowRightRef} href="#idc-strap-r" strokeWidth={STRAP_BASE_W + 1.2} />
+        </g>
+
+        {/* Dynamic cast shadow of clip, swivel ring, and crimp cap aligned to the same light */}
+        <g
+          ref={hwShadowGroupRef}
+          fill="var(--lt-clip-shadow)"
+          transform="translate(3.5 5.3)"
+        >
+          <g ref={clipShadowRef} transform={REST_HARDWARE}>
+            <rect x={-5} y={-1} width={10} height={CLIP_DROP + 2} rx={2.6} />
+            <rect x={-16} y={CLIP_DROP - 6} width={32} height={15} rx={3.5} />
+          </g>
+          <g ref={ringShadowRef} transform={REST_HARDWARE} fill="none">
+            <circle r={4.6} stroke="var(--lt-clip-shadow)" strokeWidth={2.6} />
+          </g>
+          <g ref={capShadowRef} transform={REST_HARDWARE}>
+            <rect x={-3.2} y={-9} width={6.4} height={6} rx={1.6} />
+            <rect x={-12} y={-23} width={24} height={15} rx={3} />
+          </g>
         </g>
 
         {(["l", "r"] as const).map((side) => (
@@ -938,7 +1058,6 @@ export function IdCard() {
 
         {/* Clip: tab through the ring and clamp gripping the card's top edge (rotates with card) */}
         <g ref={clipRef} transform={REST_HARDWARE}>
-          <rect x={-16} y={CLIP_DROP - 6} width={32} height={15} rx={3.5} fill="rgba(0,0,0,0.32)" transform="translate(1.2 2.4)" />
           <rect x={-5} y={-1} width={10} height={CLIP_DROP + 2} rx={2.6} fill="url(#idc-metal-h)" stroke="rgba(0,0,0,0.3)" strokeWidth={0.5} />
           <circle cx={0} cy={3.4} r={2} fill="#0b0c10" />
           <rect x={-16} y={CLIP_DROP - 6} width={32} height={15} rx={3.5} fill="url(#idc-metal-v)" stroke="rgba(0,0,0,0.35)" strokeWidth={0.6} />

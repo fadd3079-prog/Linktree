@@ -73,6 +73,13 @@
   --lt-avatar-shadow: rgba(0, 0, 0, 0.08);
   --lt-id-shadow: rgba(15, 23, 42, 0.24);
   --lt-id-shadow-tight: rgba(15, 23, 42, 0.14);
+  --lt-id-shadow-near: rgba(15, 23, 42, 0.22);
+  --lt-id-shadow-far: rgba(15, 23, 42, 0.17);
+  --lt-strap-shadow: rgba(15, 23, 42, 0.24);
+  --lt-clip-shadow: rgba(15, 23, 42, 0.28);
+  --lt-id-edge-hi: rgba(248, 250, 252, 0.96);
+  --lt-id-edge-mid: rgba(203, 213, 225, 0.92);
+  --lt-id-edge-lo: rgba(148, 163, 184, 0.88);
   --lt-img-filter: invert(0);
   --lt-focus: #0284c7;
 
@@ -178,6 +185,13 @@
   --lt-avatar-shadow: rgba(0, 0, 0, 0.45);
   --lt-id-shadow: rgba(0, 0, 0, 0.62);
   --lt-id-shadow-tight: rgba(0, 0, 0, 0.42);
+  --lt-id-shadow-near: rgba(0, 0, 0, 0.78);
+  --lt-id-shadow-far: rgba(0, 0, 0, 0.58);
+  --lt-strap-shadow: rgba(0, 0, 0, 0.58);
+  --lt-clip-shadow: rgba(0, 0, 0, 0.66);
+  --lt-id-edge-hi: rgba(148, 155, 168, 0.92);
+  --lt-id-edge-mid: rgba(82, 87, 99, 0.94);
+  --lt-id-edge-lo: rgba(38, 41, 49, 0.96);
   --lt-img-filter: invert(1);
   --lt-focus: #38bdf8;
 
@@ -322,57 +336,112 @@
   filter: drop-shadow(0px 2px 6px var(--lt-avatar-shadow));
 }
 
-/* Homepage ID card surface: optical reflection values written per frame by id-card.tsx */
+/* Homepage ID card 3D volume, studio optics & unified wall shadows (updated per frame by id-card.tsx) */
 .idc-card {
   --idc-hx: 30;
   --idc-hy: 22;
   --idc-gx: 14;
+  --idc-gy: 20;
   --idc-ang: 118deg;
-  --idc-gloss-a: 0.14;
+  --idc-band-w: 22;
+  --idc-gloss-a: 0.16;
+  --idc-sheen-a: 0.12;
   --idc-holo-a: 0.03;
-  --idc-rim-a: 0.08;
-  --idc-sx: 0;
-  --idc-sy: 20;
-  box-shadow:
-    calc(var(--idc-sx) * 1px) calc(var(--idc-sy) * 1px) 44px -12px var(--lt-id-shadow),
-    0 8px 20px -8px var(--lt-id-shadow-tight);
+  --idc-rim-a: 0.14;
+  --idc-rim-ang: 126deg;
+  transform-style: preserve-3d;
 }
 
+/* Physical PVC edge layers behind the rounded card face for real 3D thickness at any angle */
+.idc-edge {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 4.84% / 7.6%;
+}
+
+.idc-edge-1 {
+  transform: translateZ(-2px);
+  background: var(--lt-id-edge-hi);
+}
+
+.idc-edge-2 {
+  transform: translateZ(-4px);
+  background: var(--lt-id-edge-mid);
+}
+
+.idc-edge-3 {
+  transform: translateZ(-6px);
+  background: var(--lt-id-edge-lo);
+}
+
+/* Wall-plane cast shadows (GPU transform + opacity crossfade, zero per-frame blur repaints) */
+.idc-shadow-near {
+  background: var(--lt-id-shadow-near);
+  filter: blur(11px);
+  opacity: 0.72;
+  transform: translate3d(3px, 5px, 0);
+}
+
+.idc-shadow-far {
+  background: var(--lt-id-shadow-far);
+  filter: blur(30px);
+  opacity: 0.48;
+  transform: translate3d(7px, 11px, 0);
+}
+
+/* Broad softbox reflection across the laminated PVC face */
 .idc-laminate {
-  background: linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, transparent 34%, rgba(0, 0, 0, 0.14) 100%);
+  mix-blend-mode: screen;
+  opacity: var(--idc-sheen-a);
+  background: radial-gradient(
+    ellipse 82% 72% at calc(var(--idc-hx) * 1%) calc(var(--idc-hy) * 1%),
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.18) 38%,
+    rgba(255, 255, 255, 0.04) 62%,
+    transparent 82%
+  );
 }
 
+/* Subtle Fresnel clearcoat iridescence rising cleanly at steeper 3D tilt */
 .idc-holo {
   mix-blend-mode: screen;
   opacity: var(--idc-holo-a);
   background: radial-gradient(
-    320px circle at calc(var(--idc-hx) * 1%) calc(var(--idc-hy) * 1%),
-    rgba(125, 211, 252, 0.24),
-    rgba(165, 180, 252, 0.14) 38%,
-    rgba(249, 168, 212, 0.10) 60%,
-    transparent 80%
+    360px circle at calc((100 - var(--idc-hx)) * 1%) calc((100 - var(--idc-hy)) * 1%),
+    rgba(125, 211, 252, 0.28),
+    rgba(165, 180, 252, 0.16) 36%,
+    rgba(249, 168, 212, 0.12) 60%,
+    transparent 82%
   );
 }
 
+/* Moving primary + secondary specular sweep aligned to the fixed upper-left studio key light */
 .idc-gloss {
-  mix-blend-mode: soft-light;
+  mix-blend-mode: screen;
   opacity: var(--idc-gloss-a);
   background: linear-gradient(
     var(--idc-ang),
-    transparent calc(var(--idc-gx) * 1%),
-    rgba(255, 255, 255, 0.12) calc(var(--idc-gx) * 1% + 10%),
-    rgba(255, 255, 255, 0.62) calc(var(--idc-gx) * 1% + 19%),
-    rgba(255, 255, 255, 0.16) calc(var(--idc-gx) * 1% + 28%),
-    transparent calc(var(--idc-gx) * 1% + 39%)
+    transparent calc(var(--idc-gx) * 1% - var(--idc-band-w) * 1%),
+    rgba(255, 255, 255, 0.06) calc(var(--idc-gx) * 1% - var(--idc-band-w) * 0.55%),
+    rgba(255, 255, 255, 0.42) calc(var(--idc-gx) * 1%),
+    rgba(255, 255, 255, 0.10) calc(var(--idc-gx) * 1% + var(--idc-band-w) * 0.45%),
+    transparent calc(var(--idc-gx) * 1% + var(--idc-band-w) * 1%),
+    transparent calc(var(--idc-gx) * 1% + var(--idc-band-w) * 1.4%),
+    rgba(255, 255, 255, 0.14) calc(var(--idc-gx) * 1% + var(--idc-band-w) * 1.8%),
+    transparent calc(var(--idc-gx) * 1% + var(--idc-band-w) * 2.3%)
   );
 }
 
+/* Directional bevel rim catchlight reacting to the card normal facing the studio light */
 .idc-rim {
   opacity: var(--idc-rim-a);
-  background: radial-gradient(
-    260px circle at calc(var(--idc-hx) * 1%) calc(var(--idc-hy) * 0.55% - 10%),
-    rgba(255, 255, 255, 0.36),
-    transparent 74%
+  background: linear-gradient(
+    var(--idc-rim-ang),
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.10) 24%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.24) 100%
   );
 }
 
