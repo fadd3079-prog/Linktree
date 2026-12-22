@@ -36,10 +36,13 @@ const CARD_RATIO = 816 / 1280;
 const STEP = 1 / 120;
 const ITERATIONS = 10;
 const GRAVITY = 4200;
-const DAMPING = 0.99;
-const DRAG_DAMPING = 0.94;
-const MAX_STRETCH = 0.2;
-const MAX_SWING = (65 * Math.PI) / 180;
+const STRAP_DAMPING = 0.985;
+const BODY_DAMPING = 0.976;
+const MAX_STRETCH = 0.22;
+const MAX_SWING = (55 * Math.PI) / 180;
+const REST_ROPE_LEN = SEG_LEN * SEGMENTS;
+const MAX_ROPE_LEN = REST_ROPE_LEN * (1 + MAX_STRETCH);
+const MIN_PIVOT_Y = RING_Y - 72;
 
 const STRAP_TEXT = "FADD GRAPHICS  •  ".repeat(6);
 const CARD_RADIUS_STYLE = { borderRadius: "4.84% / 7.6%" } as const;
@@ -187,18 +190,22 @@ export function IdCard() {
       pointerType: string;
       startX: number;
       startY: number;
+      u: number;
+      v: number;
       active: boolean;
     } | null = null;
     let drag: {
       id: number;
       u: number;
       v: number;
-      startX: number;
-      startY: number;
-      grabX: number;
-      grabY: number;
       tx: number;
       ty: number;
+      vx: number;
+      vy: number;
+      lastX: number;
+      lastY: number;
+      lastT: number;
+      samples: Array<{ x: number; y: number; t: number }>;
     } | null = null;
 
     const hover = { active: false, hx: 50, hy: 50 };
@@ -257,54 +264,160 @@ export function IdCard() {
       return { ax, ay, nx, ny, px: ny, py: -nx };
     }
 
-    /** Pull the grabbed point toward the pointer: rotate about the ring, then translate. */
-    function applyDrag() {
+    /**
+     * Clamp a desired ring position (px, py) onto the reachable lanyard workspace:
+     * 1:1 inside natural rope length; progressive elastic fabric stretch past taut.
+     */
+    function clampRingToLanyard(x: number, y: number): Vec {
+      let rx = x;
+      let ry = Math.max(MIN_PIVOT_Y, y);
+      for (const anchor of [left[0], right[0]]) {
+        const dx = rx - anchor.x;
+        const dy = ry - anchor.y;
+        const dist = Math.hypot(dx, dy) || 1e-6;
+        if (dist > REST_ROPE_LEN) {
+          const excess = dist - REST_ROPE_LEN;
+          const allowed = REST_ROPE_LEN + (MAX_ROPE_LEN - REST_ROPE_LEN) * Math.tanh(excess / 130);
+          const k = allowed / dist;
+          rx = anchor.x + dx * k;
+          ry = anchor.y + dy * k;
+        }
+      }
+      return { x: rx, y: Math.max(MIN_PIVOT_Y, ry) };
+    }
+
+    /**
+     * Direct 1:1 rigid-body pull on the pinched point (u, v):
+     * Computes exact target ring position so the grabbed spot follows the finger
+     * seamlessly inside slack, then progressively stretches past taut while the
+     * card rotates naturally around the swivel ring.
+     */
+    function solveDragPose() {
       if (!drag) return;
       const f = cardFrame();
-      const gx = pivot.x + f.nx * drag.v + f.px * drag.u;
-      const gy = pivot.y + f.ny * drag.v + f.py * drag.u;
-      const rx = gx - pivot.x;
-      const ry = gy - pivot.y;
+      // Rotate card smoothly around pivot toward the finger ray.
+      const rx = f.nx * drag.v + f.px * drag.u;
+      const ry = f.ny * drag.v + f.py * drag.u;
       const tx = drag.tx - pivot.x;
       const ty = drag.ty - pivot.y;
-      const angle = Math.atan2(rx * ty - ry * tx, rx * tx + ry * ty) * 0.35;
-      const cs = Math.cos(angle);
-      const sn = Math.sin(angle);
-      body.x = pivot.x + f.ax * cs - f.ay * sn;
-      body.y = pivot.y + f.ax * sn + f.ay * cs;
-      const tl = Math.hypot(tx, ty);
-      if (tl > 1e-3) {
-        const k = ((tl - Math.hypot(rx, ry)) * 0.35) / tl;
-        pivot.x += tx * k;
-        pivot.y += ty * k;
-        body.x += tx * k;
-        body.y += ty * k;
+      const rLen = Math.hypot(rx, ry);
+      const tLen = Math.hypot(tx, ty);
+      let nextAx = f.ax;
+      let nextAy = f.ay;
+      if (rLen > 8 && tLen > 8) {
+        const angle = Math.atan2(rx * ty - ry * tx, rx * tx + ry * ty) * 0.55;
+        const cs = Math.cos(angle);
+        const sn = Math.sin(angle);
+        nextAx = f.ax * cs - f.ay * sn;
+        nextAy = f.ax * sn + f.ay * cs;
+        // Clamp swivel angle so the card cannot flip upside down.
+        const phi = Math.atan2(-nextAx, nextAy);
+        if (Math.abs(phi) > MAX_SWING) {
+          const lim = Math.sign(phi) * MAX_SWING;
+          nextAx = -Math.sin(lim) * rodLen;
+          nextAy = Math.cos(lim) * rodLen;
+        }
       }
+      const nx = nextAx / rodLen;
+      const ny = nextAy / rodLen;
+      const px = ny;
+      const py = -nx;
+
+      // Desired pivot places pinched local point (u, v) directly under the finger.
+      const desiredPivotX = drag.tx - (nx * drag.v + px * drag.u);
+      const desiredPivotY = drag.ty - (ny * drag.v + py * drag.u);
+      const clampedPivot = clampRingToLanyard(desiredPivotX, desiredPivotY);
+
+      // Follow target smoothly with high responsiveness (no lag, no tether fight).
+      const prevPx = pivot.x;
+      const prevPy = pivot.y;
+      pivot.x += (clampedPivot.x - pivot.x) * 0.45;
+      pivot.y += (clampedPivot.y - pivot.y) * 0.45;
+      // Preserve clean instantaneous velocity for visual tilt/sheen only.
+      pivot.px = prevPx;
+      pivot.py = prevPy;
+
+      const prevBx = body.x;
+      const prevBy = body.y;
+      body.x = pivot.x + nextAx;
+      body.y = pivot.y + nextAy;
+      body.px = prevBx;
+      body.py = prevBy;
     }
 
     function step() {
       const h2 = STEP * STEP;
+      if (drag) {
+        // 1) Update rope particles with gentle gravity (no card drag fight).
+        for (const rope of [left, right]) {
+          for (let i = 1; i < SEGMENTS; i++) {
+            const p = rope[i];
+            const vx = clamp((p.x - p.px) * STRAP_DAMPING, -36, 36);
+            const vy = clamp((p.y - p.py) * STRAP_DAMPING, -36, 36);
+            p.px = p.x;
+            p.py = p.y;
+            p.x += vx;
+            p.y += vy + GRAVITY * 0.3 * h2;
+          }
+        }
+        // 2) Solve card directly from finger pose inside reachable lanyard arc.
+        solveDragPose();
+
+        // 3) Derive true current strap length from pivot distance (zero artificial droop).
+        const maxAnchorDist = Math.max(
+          Math.hypot(pivot.x - left[0].x, pivot.y - left[0].y),
+          Math.hypot(pivot.x - right[0].x, pivot.y - right[0].y),
+        );
+        stretch = clamp(maxAnchorDist / REST_ROPE_LEN - 1, 0, MAX_STRETCH);
+        const seg = SEG_LEN * (1 + stretch);
+
+        // 4) Solve rope particles with pivot temporarily pinned (inv = 0).
+        const savedPivotInv = pivot.inv;
+        pivot.inv = 0;
+        for (let it = 0; it < ITERATIONS; it++) {
+          for (const rope of it % 2 ? [right, left] : [left, right]) {
+            for (let i = 0; i < SEGMENTS; i++) satisfy(rope[i], rope[i + 1], seg);
+            for (let i = 0; i < SEGMENTS - 1; i++) resistBend(rope[i], rope[i + 2], seg * 1.85);
+            // Straps physically hang above the crimp cap, never looping over the card face.
+            for (let i = 1; i < SEGMENTS; i++) {
+              if (rope[i].y > pivot.y - 4) rope[i].y = pivot.y - 4;
+            }
+          }
+        }
+        pivot.inv = savedPivotInv;
+        return;
+      }
+
+      // Free pendulum + coupled Verlet rope physics after release.
       for (const p of moving) {
-        const damp = drag && (p === pivot || p === body) ? DRAG_DAMPING : DAMPING;
-        const vx = clamp((p.x - p.px) * damp, -40, 40);
-        const vy = clamp((p.y - p.py) * damp, -40, 40);
+        const damp = p === body ? BODY_DAMPING : STRAP_DAMPING;
+        const vx = clamp((p.x - p.px) * damp, -24, 24);
+        const vy = clamp((p.y - p.py) * damp, -24, 24);
         p.px = p.x;
         p.py = p.y;
         p.x += vx;
         p.y += vy + GRAVITY * p.g * h2;
       }
-      stretch += ((drag ? MAX_STRETCH : 0) - stretch) * (drag ? 0.06 : 0.03);
+      stretch *= 0.88;
       const seg = SEG_LEN * (1 + stretch);
       for (let it = 0; it < ITERATIONS; it++) {
-        applyDrag();
-        // Alternate strap order so neither side biases the rest pose.
         for (const rope of it % 2 ? [right, left] : [left, right]) {
           for (let i = 0; i < SEGMENTS; i++) satisfy(rope[i], rope[i + 1], seg);
-          for (let i = 0; i < SEGMENTS - 1; i++) resistBend(rope[i], rope[i + 2], seg * 1.8);
+          for (let i = 0; i < SEGMENTS - 1; i++) resistBend(rope[i], rope[i + 2], seg * 1.85);
         }
         satisfy(pivot, body, rodLen);
         tether(left[0], seg * SEGMENTS);
         tether(right[0], seg * SEGMENTS);
+      }
+      if (pivot.y < MIN_PIVOT_Y) {
+        pivot.y = MIN_PIVOT_Y;
+        satisfy(pivot, body, rodLen);
+      }
+      // Keep free strap particles above the ring so slack straps bow outward cleanly.
+      for (const rope of [left, right]) {
+        for (let i = 1; i < SEGMENTS; i++) {
+          if (rope[i].y > pivot.y - 4) rope[i].y = pivot.y - 4;
+        }
       }
       // A swivel clip cannot flip the card over its ring.
       const ax = body.x - pivot.x;
@@ -333,18 +446,30 @@ export function IdCard() {
       const f = cardFrame();
       const phiDeg = (Math.atan2(-f.ax, f.ay) * 180) / Math.PI;
       const swingVel = body.x - body.px - (pivot.x - pivot.px);
+      const dragVelX = drag ? clamp(drag.vx / 180, -10, 10) : 0;
+      const dragVelY = drag ? clamp(drag.vy / 220, -6, 6) : 0;
       const hoverOn = hover.active && !drag;
       const targetHx = hoverOn || drag ? hover.hx : 50;
       const targetHy = hoverOn || drag ? hover.hy : 50;
       const targets = {
         hx: targetHx,
         hy: targetHy,
-        tiltX: (0.5 - targetHy / 100) * (hoverOn ? 15 : 6) - clamp((pivot.y - RING_Y) * 0.05, -5, 5),
-        tiltY: (targetHx / 100 - 0.5) * (hoverOn ? 19 : 8) + clamp(swingVel * 1.4, -9, 9),
-        sheen: Math.max(hoverOn ? 1 : 0, drag ? 1 : 0, Math.min(1, Math.abs(swingVel) * 0.35)),
+        tiltX:
+          (0.5 - targetHy / 100) * (hoverOn ? 15 : 8) -
+          clamp((pivot.y - RING_Y) * 0.06, -5, 6) +
+          dragVelY,
+        tiltY:
+          (targetHx / 100 - 0.5) * (hoverOn ? 19 : 10) +
+          clamp(swingVel * 1.6, -10, 10) +
+          dragVelX,
+        sheen: Math.max(
+          hoverOn ? 1 : 0,
+          drag ? 1 : 0,
+          Math.min(1, Math.abs(swingVel) * 0.45),
+        ),
         lift: drag ? 1 : hoverOn ? 0.55 : 0,
       };
-      const a = 1 - Math.exp(-dt * 12);
+      const a = 1 - Math.exp(-dt * (drag ? 18 : 12));
       let settled = true;
       for (const key of Object.keys(targets) as (keyof typeof targets)[]) {
         view[key] += (targets[key] - view[key]) * a;
@@ -396,8 +521,8 @@ export function IdCard() {
         Math.abs(pivot.x) + Math.abs(pivot.y - RING_Y) +
         Math.abs(body.x) + Math.abs(body.y - (RING_Y + rodLen));
 
-      calmFrames = !drag && settled && motion < 0.03 && stretch < 0.002 ? calmFrames + 1 : 0;
-      if (calmFrames > 20 && offset < 2) {
+      calmFrames = !drag && settled && motion < 0.08 && stretch < 0.004 ? calmFrames + 1 : 0;
+      if (calmFrames > 14 && offset < 2.5) {
         calmFrames = 0;
         snapToRest();
         render(0);
@@ -433,44 +558,93 @@ export function IdCard() {
       hover.hy = clamp(((v - CLIP_DROP) / cardH) * 100, 0, 100);
     }
 
+    function recordDragSample(d: NonNullable<typeof drag>, point: Vec, now: number) {
+      d.samples.push({ x: point.x, y: point.y, t: now });
+      // Keep only the last 85ms of touch/pointer motion for crisp throw velocity.
+      while (d.samples.length > 2 && now - d.samples[0].t > 85) {
+        d.samples.shift();
+      }
+      if (d.samples.length >= 2) {
+        const first = d.samples[0];
+        const lastSample = d.samples[d.samples.length - 1];
+        const dt = (lastSample.t - first.t) / 1000;
+        if (dt > 0.004) {
+          d.vx = clamp((lastSample.x - first.x) / dt, -2200, 2200);
+          d.vy = clamp((lastSample.y - first.y) / dt, -2200, 2200);
+        }
+      }
+      d.lastX = point.x;
+      d.lastY = point.y;
+      d.lastT = now;
+    }
+
+    function softClampTarget(point: Vec): Vec {
+      const dx = point.x;
+      const dy = point.y - RING_Y;
+      const maxX = Math.max(width * 0.58, 220);
+      const maxDown = 260;
+      const maxUp = 150;
+      const clampedX = Math.abs(dx) <= maxX ? dx : Math.sign(dx) * (maxX + rubberBand(Math.abs(dx) - maxX, 70));
+      const clampedDy =
+        dy >= 0
+          ? dy <= maxDown
+            ? dy
+            : maxDown + rubberBand(dy - maxDown, 65)
+          : dy >= -maxUp
+            ? dy
+            : -maxUp - rubberBand(-dy - maxUp, 45);
+      return { x: clampedX, y: RING_Y + clampedDy };
+    }
+
     function onPointerDown(event: PointerEvent) {
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (press || drag) return;
       if (event.pointerType === "mouse") event.preventDefault();
       card.setPointerCapture(event.pointerId);
       const point = toLocal(event);
+      const { u, v } = cardCoords(point);
       press = {
         id: event.pointerId,
         pointerType: event.pointerType,
         startX: point.x,
         startY: point.y,
+        u,
+        v,
         active: false,
       };
       trackHover(point);
     }
 
     function onPointerMove(event: PointerEvent) {
-      const point = toLocal(event);
+      const coalesced = event.getCoalescedEvents?.();
+      const latest = coalesced && coalesced.length > 0 ? coalesced[coalesced.length - 1] : event;
+      const point = toLocal(latest);
+      const now = performance.now();
 
       if (press && press.id === event.pointerId && !press.active) {
         const dx0 = point.x - press.startX;
         const dy0 = point.y - press.startY;
-        const slop = press.pointerType === "mouse" ? 2 : 5;
+        const slop = press.pointerType === "mouse" ? 2 : 3.5;
         if (Math.hypot(dx0, dy0) < slop) return;
 
-        // Re-anchor to current pointer point so crossing the tap threshold never jumps.
+        // Keep exact pinched card coordinate (u, v) glued 1:1 under finger with zero jump.
         press.active = true;
-        const { u, v } = cardCoords(point);
+        const target = softClampTarget(point);
         drag = {
           id: event.pointerId,
-          u,
-          v,
-          startX: point.x,
-          startY: point.y,
-          grabX: point.x,
-          grabY: point.y,
-          tx: point.x,
-          ty: point.y,
+          u: press.u,
+          v: press.v,
+          tx: target.x,
+          ty: target.y,
+          vx: 0,
+          vy: 0,
+          lastX: point.x,
+          lastY: point.y,
+          lastT: now,
+          samples: [
+            { x: press.startX, y: press.startY, t: now - 12 },
+            { x: point.x, y: point.y, t: now },
+          ],
         };
         card.style.cursor = "grabbing";
         container.style.zIndex = "40";
@@ -480,15 +654,15 @@ export function IdCard() {
       }
 
       if (drag && drag.id === event.pointerId) {
-        const dx = point.x - drag.startX;
-        const dy = point.y - drag.startY;
-        drag.tx = drag.grabX + rubberBand(dx, width * 0.42);
-        drag.ty = drag.grabY + (dy >= 0 ? rubberBand(dy, 170) : rubberBand(dy, 70));
+        const target = softClampTarget(point);
+        drag.tx = target.x;
+        drag.ty = target.y;
+        recordDragSample(drag, point, now);
         trackHover(point);
         wake();
         return;
       }
-      if (event.pointerType === "mouse") {
+      if (event.pointerType === "mouse" && !press) {
         trackHover(point);
         wake();
       }
@@ -498,6 +672,39 @@ export function IdCard() {
       if (press && press.id === event.pointerId) press = null;
       if (card.hasPointerCapture(event.pointerId)) card.releasePointerCapture(event.pointerId);
       if (!drag || drag.id !== event.pointerId) return;
+
+      const released = drag;
+      const staleMs = performance.now() - released.lastT;
+      // Decay throw momentum cleanly if user paused their finger before lifting.
+      const momentumScale = staleMs > 95 ? 0 : clamp(1 - staleMs / 95, 0, 1);
+      const releaseVx = released.vx * momentumScale;
+      const releaseVy = released.vy * momentumScale;
+
+      if (Math.hypot(releaseVx, releaseVy) > 55) {
+        const stepDx = clamp(releaseVx * STEP * 0.78, -14, 14);
+        const stepDy = clamp(releaseVy * STEP * 0.55, -10, 10);
+        pivot.px = pivot.x - stepDx * 0.45;
+        pivot.py = pivot.y - stepDy * 0.35;
+
+        // Add physical rotational kick based on where on the card the user threw it from.
+        const f = cardFrame();
+        const rvx = f.nx * released.v + f.px * released.u;
+        const rvy = f.ny * released.v + f.py * released.u;
+        const leverRatio = clamp(Math.hypot(rvx, rvy) / (rodLen * 1.4), 0.25, 1.15);
+        const torque = (rvx * stepDy - rvy * stepDx) / Math.max(rodLen * rodLen, 1);
+        const angStepX = -f.ay * torque * leverRatio * 1.4;
+        const angStepY = f.ax * torque * leverRatio * 1.4;
+
+        body.px = body.x - clamp(stepDx * 0.65 + angStepX, -18, 18);
+        body.py = body.y - clamp(stepDy * 0.45 + angStepY, -12, 12);
+      } else {
+        // Released from rest/pause: clear residual drag velocities so it drops cleanly.
+        pivot.px = pivot.x;
+        pivot.py = pivot.y;
+        body.px = body.x;
+        body.py = body.y;
+      }
+
       drag = null;
       card.style.cursor = "";
       container.style.zIndex = "";
