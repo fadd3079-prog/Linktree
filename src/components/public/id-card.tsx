@@ -6,15 +6,16 @@ import Image from "next/image";
 /*
  * Hanging ID card with a flexible two-strap woven lanyard.
  *
- * Physics (two decoupled, rock-solid layers):
+ * Physics (two decoupled, continuous layers):
  * 1) Card & ring motion: coupled 2D spring + physical pendulum with generous
  *    progressive pull resistance (Math.tanh) so users can drag far in any
  *    direction and hold cleanly, then release for a natural diminishing swing.
- * 2) Lanyard straps: two passive 10-segment Verlet cloth chains pinned between
- *    the top anchors and the moving crimp cap. Because the chains never fight
- *    the drag target, they stay 100% stable while propagating real traveling
- *    waves ("klewer-klewer") — taut side pulls straight, slack side drapes with
- *    natural lag near the clip, keeping consistent woven strap width.
+ * 2) Lanyard straps: two passive 12-segment Verlet cloth chains pinned between
+ *    relaxed overhead anchors and the moving crimp cap. There is NO binary
+ *    taut/slack switch, NO forced outward V ballooning, and NO early teleport
+ *    to rest — waves travel continuously through zero-crossings, the crimp cap
+ *    aligns to the real incoming cloth tangent, and the animation sleeps only
+ *    after both velocity and strap deviation from rest are sub-pixel.
  *
  * Optics: glossy reflection tracks a fixed studio key light relative to the
  * card's tilted surface normal (pitch, yaw, roll), calm at rest and refined on
@@ -28,31 +29,33 @@ type Node = Vec & { px: number; py: number };
 const RING_Y = 92;
 const CLIP_DROP = 22;
 const CARD_TOP = RING_Y + CLIP_DROP;
-const ANCHOR_X = 60;
-const ANCHOR_Y = -110;
-const SEGMENTS = 10;
+/** Relaxed overhead spacing mimics a natural lanyard drape rather than a sharp wide V. */
+const ANCHOR_X = 44;
+const ANCHOR_Y = -210;
+const SEGMENTS = 12;
 
 const STRAP_BASE_W = 12;
 const CAP_DEPTH = 13;
 const STRAP_GAP = 4.5;
+const MIN_STRAP_SEP = STRAP_BASE_W * 0.94;
 const CARD_RATIO = 816 / 1280;
 
 const STEP = 1 / 120;
 const GRAVITY = 2600;
-const STRAP_GRAVITY = 3100;
+const STRAP_GRAVITY = 2400;
 const ROPE_ITERS = 8;
 
 /** Pendulum-weighted restoring constants (brisk catch, silky diminishing sway). */
 const K_X = 105;
-const C_X = 5.0;
+const C_X = 4.8;
 const K_Y = 155;
-const C_Y = 8.8;
+const C_Y = 8.4;
 const RUBBER_HARDEN = 0.000003;
-const C_PHI = 3.4;
+const C_PHI = 3.2;
 const MAX_SWING = (54 * Math.PI) / 180;
 const MIN_RY = -84;
 
-const STRAP_TEXT = "FADD GRAPHICS  •  ".repeat(6);
+const STRAP_TEXT = "FADD GRAPHICS  •  ".repeat(8);
 const CARD_RADIUS_STYLE = { borderRadius: "4.84% / 7.6%" } as const;
 
 function clamp(value: number, min: number, max: number) {
@@ -92,33 +95,40 @@ function smoothPath(points: Vec[], reverse = false) {
   return d;
 }
 
-function capEndpoints(rx: number, ry: number) {
+function capEndpoints(rx: number, ry: number, capAngleOverride?: number) {
   const pivotX = rx;
   const pivotY = RING_Y + ry;
   const anchorL: Vec = { x: -ANCHOR_X, y: ANCHOR_Y };
   const anchorR: Vec = { x: ANCHOR_X, y: ANCHOR_Y };
 
-  let vxL = anchorL.x - pivotX;
-  let vyL = anchorL.y - pivotY;
-  const lenL = Math.hypot(vxL, vyL) || 1;
-  vxL /= lenL;
-  vyL /= lenL;
-
-  let vxR = anchorR.x - pivotX;
-  let vyR = anchorR.y - pivotY;
-  const lenR = Math.hypot(vxR, vyR) || 1;
-  vxR /= lenR;
-  vyR /= lenR;
-
-  let bx = vxL + vxR;
-  let by = vyL + vyR;
-  const bLen = Math.hypot(bx, by);
-  if (bLen < 1e-3) {
-    bx = 0;
-    by = -1;
+  let bx: number;
+  let by: number;
+  if (capAngleOverride !== undefined) {
+    bx = Math.sin(capAngleOverride);
+    by = -Math.cos(capAngleOverride);
   } else {
-    bx /= bLen;
-    by /= bLen;
+    let vxL = anchorL.x - pivotX;
+    let vyL = anchorL.y - pivotY;
+    const lenL = Math.hypot(vxL, vyL) || 1;
+    vxL /= lenL;
+    vyL /= lenL;
+
+    let vxR = anchorR.x - pivotX;
+    let vyR = anchorR.y - pivotY;
+    const lenR = Math.hypot(vxR, vyR) || 1;
+    vxR /= lenR;
+    vyR /= lenR;
+
+    bx = vxL + vxR;
+    by = vyL + vyR;
+    const bLen = Math.hypot(bx, by);
+    if (bLen < 1e-3) {
+      bx = 0;
+      by = -1;
+    } else {
+      bx /= bLen;
+      by /= bLen;
+    }
   }
 
   const nx = -by;
@@ -131,12 +141,12 @@ function capEndpoints(rx: number, ry: number) {
     anchorR,
     endL: { x: baseX - nx * STRAP_GAP, y: baseY - ny * STRAP_GAP },
     endR: { x: baseX + nx * STRAP_GAP, y: baseY + ny * STRAP_GAP },
+    capAngle: Math.atan2(bx, -by),
     capDeg: (Math.atan2(bx, -by) * 180) / Math.PI,
   };
 }
 
-function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number, side: -1 | 1) {
-  // Pin endpoints directly to anchor and moving crimp cap.
+function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number) {
   chain[0].x = anchor.x;
   chain[0].y = anchor.y;
   chain[0].px = anchor.x;
@@ -147,24 +157,26 @@ function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number, side: 
   chain[SEGMENTS].py = end.y;
 
   const chord = Math.hypot(end.x - anchor.x, end.y - anchor.y) || 1;
-  const isTaut = chord >= REST_ROPE_LEN;
-  // Taut side stays straight at exact span; slack side retains natural cloth length & drapes.
-  const segLen = isTaut ? chord / SEGMENTS : REST_SEG_LEN;
+  // Continuous tension scalar: never switches abruptly between taut and slack.
+  const stretch = Math.max(0, chord - REST_ROPE_LEN);
+  const tension = 1 - Math.exp(-stretch / 52);
+  const segLen = Math.max(REST_SEG_LEN, chord / SEGMENTS);
+  // Soft cloth compliance lets transverse waves travel continuously even across ry = 0.
+  const stiffness = 0.84 + tension * 0.14;
+  const bendStiff = 0.12;
 
   for (let i = 1; i < SEGMENTS; i++) {
     const p = chain[i];
     const t = i / SEGMENTS;
-    // Lower links carry slightly less damping so wave lag trails realistically near the clip.
-    const damp = 0.976 + t * 0.014;
-    const vx = clamp((p.x - p.px) * damp, -28, 28);
-    const vy = clamp((p.y - p.py) * damp, -28, 28);
+    // Lower links carry higher inertia so wave lag ripples naturally toward the clip,
+    // while realistic fabric drag prevents endless bungee oscillation when held still.
+    const damp = 0.962 + t * 0.012;
+    const vx = clamp((p.x - p.px) * damp, -30, 30);
+    const vy = clamp((p.y - p.py) * damp, -30, 30);
     p.px = p.x;
     p.py = p.y;
-
-    // Gentle outward bias on slack side keeps left/right straps from collapsing together.
-    const slackBias = isTaut ? 0 : side * Math.max(0, 1 - chord / REST_ROPE_LEN) * 260 * Math.sin(t * Math.PI);
-    p.x += vx + slackBias * h2;
-    p.y += vy + STRAP_GRAVITY * (0.65 + t * 0.55) * h2;
+    p.x += vx;
+    p.y += vy + STRAP_GRAVITY * (0.7 + t * 0.5) * h2;
   }
 
   for (let it = 0; it < ROPE_ITERS; it++) {
@@ -178,7 +190,7 @@ function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number, side: 
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.hypot(dx, dy) || 1e-6;
-      const diff = (dist - segLen) / (dist * w);
+      const diff = ((dist - segLen) / (dist * w)) * stiffness;
       a.x += dx * diff * invA;
       a.y += dy * diff * invA;
       b.x -= dx * diff * invB;
@@ -193,12 +205,12 @@ function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number, side: 
       const invC = i + 2 === SEGMENTS ? 0 : 1;
       const w = invA + invC;
       if (!w) continue;
-      const minLen = segLen * 1.72;
+      const minLen = segLen * 1.66;
       const dx = c.x - a.x;
       const dy = c.y - a.y;
       const dist = Math.hypot(dx, dy) || 1e-6;
       if (dist < minLen) {
-        const diff = ((dist - minLen) / (dist * w)) * 0.22;
+        const diff = ((dist - minLen) / (dist * w)) * bendStiff;
         a.x += dx * diff * invA;
         a.y += dy * diff * invA;
         c.x -= dx * diff * invC;
@@ -216,14 +228,39 @@ function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number, side: 
   return chord / REST_ROPE_LEN;
 }
 
+/** Keeps the two cloth strips from overlapping without forcing a symmetrical outward V. */
+function separateStraps(left: Node[], right: Node[]) {
+  for (let i = 1; i < SEGMENTS; i++) {
+    const t = i / SEGMENTS;
+    // Taper minimum separation near the crimp cap where both ends enter the metal housing.
+    const minSep = STRAP_GAP * 2 + (MIN_STRAP_SEP - STRAP_GAP * 2) * (1 - t * t);
+    const l = left[i];
+    const r = right[i];
+    const dx = r.x - l.x;
+    const dy = r.y - l.y;
+    const dist = Math.hypot(dx, dy) || 1e-4;
+    if (dist < minSep) {
+      const push = (minSep - dist) * 0.5;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      l.x -= nx * push;
+      l.y -= ny * push;
+      r.x += nx * push;
+      r.y += ny * push;
+    }
+  }
+}
+
 const REST_ENDS = capEndpoints(0, 0);
 const REST_ROPE_LEN = Math.hypot(
   REST_ENDS.endL.x - REST_ENDS.anchorL.x,
   REST_ENDS.endL.y - REST_ENDS.anchorL.y,
 );
 const REST_SEG_LEN = REST_ROPE_LEN / SEGMENTS;
-const REST_LEFT_D = smoothPath(makeChain(REST_ENDS.anchorL, REST_ENDS.endL), false);
-const REST_RIGHT_D = smoothPath(makeChain(REST_ENDS.anchorR, REST_ENDS.endR), true);
+const REST_CHAIN_L = makeChain(REST_ENDS.anchorL, REST_ENDS.endL);
+const REST_CHAIN_R = makeChain(REST_ENDS.anchorR, REST_ENDS.endR);
+const REST_LEFT_D = smoothPath(REST_CHAIN_L, false);
+const REST_RIGHT_D = smoothPath(REST_CHAIN_R, true);
 const REST_HARDWARE = `translate(0 ${RING_Y})`;
 
 export function IdCard() {
@@ -281,6 +318,7 @@ export function IdCard() {
     const chainR = makeChain(initEnds.anchorR, initEnds.endR);
     let ratioL = 1;
     let ratioR = 1;
+    let capAngle = 0;
 
     let press: {
       id: number;
@@ -430,10 +468,23 @@ export function IdCard() {
         }
       }
 
-      // Passive flexible cloth simulation follows current crimp cap position cleanly.
-      const ends = capEndpoints(sim.rx, sim.ry);
-      ratioL = stepStrapChain(chainL, ends.anchorL, ends.endL, h2, -1);
-      ratioR = stepStrapChain(chainR, ends.anchorR, ends.endR, h2, 1);
+      // Align crimp cap smoothly with the real incoming cloth tangent (no forced snap to anchors).
+      const prevMidX = (chainL[SEGMENTS - 2].x + chainR[SEGMENTS - 2].x) * 0.5;
+      const prevMidY = (chainL[SEGMENTS - 2].y + chainR[SEGMENTS - 2].y) * 0.5;
+      const pivotX = sim.rx;
+      const pivotY = RING_Y + sim.ry;
+      const tx = prevMidX - pivotX;
+      const ty = prevMidY - pivotY;
+      const fallbackAngle = capEndpoints(sim.rx, sim.ry).capAngle;
+      const rawTangent = Math.hypot(tx, ty) > 4 ? Math.atan2(tx, -ty) : fallbackAngle;
+      // Blend predominantly with real incoming cloth tangent and lightly toward anchor axis.
+      const desiredCap = clamp(rawTangent * 0.78 + fallbackAngle * 0.22, -0.95, 0.95);
+      capAngle += (desiredCap - capAngle) * 0.22;
+
+      const ends = capEndpoints(sim.rx, sim.ry, capAngle);
+      ratioL = stepStrapChain(chainL, ends.anchorL, ends.endL, h2);
+      ratioR = stepStrapChain(chainR, ends.anchorR, ends.endR, h2);
+      separateStraps(chainL, chainR);
     }
 
     function updateView(dt: number) {
@@ -497,7 +548,7 @@ export function IdCard() {
       const py = RING_Y + sim.ry;
       rig.style.transform = `translate3d(${px.toFixed(2)}px, ${sim.ry.toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg)`;
 
-      const ends = capEndpoints(px, sim.ry);
+      const ends = capEndpoints(px, sim.ry, capAngle);
       strapLeft.setAttribute("d", smoothPath(chainL, false));
       strapRight.setAttribute("d", smoothPath(chainR, true));
 
@@ -570,12 +621,12 @@ export function IdCard() {
       sim.omega = 0;
       ratioL = 1;
       ratioR = 1;
-      const ends = capEndpoints(0, 0);
-      const restL = makeChain(ends.anchorL, ends.endL);
-      const restR = makeChain(ends.anchorR, ends.endR);
+      // Never teleport the straps back to a forced straight V; freeze their settled cloth curve in place.
       for (let i = 0; i <= SEGMENTS; i++) {
-        Object.assign(chainL[i], restL[i]);
-        Object.assign(chainR[i], restR[i]);
+        chainL[i].px = chainL[i].x;
+        chainL[i].py = chainL[i].y;
+        chainR[i].px = chainR[i].x;
+        chainR[i].py = chainR[i].y;
       }
     }
 
@@ -592,19 +643,20 @@ export function IdCard() {
       if (steps === 6) acc = 0;
 
       const { phiDeg, settled } = updateView(dt);
+      // Sleep strictly when real motion stops — never force a premature snap back to rest.
       const isCalm =
         !drag &&
         settled &&
-        Math.abs(sim.rx) < 0.35 &&
-        Math.abs(sim.ry) < 0.35 &&
-        Math.abs(sim.rvx) < 4 &&
-        Math.abs(sim.rvy) < 4 &&
-        Math.abs(sim.phi) < 0.005 &&
-        Math.abs(sim.omega) < 0.05 &&
-        strapMotionEnergy() < 0.35;
+        Math.abs(sim.rx) < 0.15 &&
+        Math.abs(sim.ry) < 0.15 &&
+        Math.abs(sim.rvx) < 1.5 &&
+        Math.abs(sim.rvy) < 1.5 &&
+        Math.abs(sim.phi) < 0.002 &&
+        Math.abs(sim.omega) < 0.02 &&
+        strapMotionEnergy() < 0.15;
 
       calmFrames = isCalm ? calmFrames + 1 : 0;
-      if (calmFrames > 10) {
+      if (calmFrames > 18) {
         calmFrames = 0;
         snapToRest();
         render(0);
@@ -886,7 +938,7 @@ export function IdCard() {
               letterSpacing={1.2}
               dominantBaseline="central"
             >
-              <textPath href={`#idc-strap-${side}`} startOffset={side === "l" ? 96 : 4}>
+              <textPath href={`#idc-strap-${side}`} startOffset={side === "l" ? 8 : 4}>
                 {STRAP_TEXT}
               </textPath>
             </text>
