@@ -4,22 +4,25 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 
 /*
- * Elastic hanging ID card with a two-strap woven lanyard.
+ * Hanging ID card with a flexible two-strap woven lanyard.
  *
- * Physics: coupled 2D nonlinear rubber-band spring (ring x/y) + physical pendulum
- * (card angle phi driven by gravity and horizontal ring acceleration).
- * - Inside drag: the pinched point follows the finger/cursor directly with
- *   progressive elastic resistance (Math.tanh), so you can pull far in any
- *   direction and hold it stretched with real tension.
- * - On release: strong elastic snap-back + momentum from the last 85ms of pointer
- *   velocity shoots the card rapidly home, overshoots, swings with diminishing
- *   inertia, and sleeps completely once settled (0 idle CPU writes).
+ * Physics (two decoupled, rock-solid layers):
+ * 1) Card & ring motion: coupled 2D spring + physical pendulum with generous
+ *    progressive pull resistance (Math.tanh) so users can drag far in any
+ *    direction and hold cleanly, then release for a natural diminishing swing.
+ * 2) Lanyard straps: two passive 10-segment Verlet cloth chains pinned between
+ *    the top anchors and the moving crimp cap. Because the chains never fight
+ *    the drag target, they stay 100% stable while propagating real traveling
+ *    waves ("klewer-klewer") — taut side pulls straight, slack side drapes with
+ *    natural lag near the clip, keeping consistent woven strap width.
  *
- * Rendering: one requestAnimationFrame loop updates the SVG straps, crimp cap,
- * swivel ring, clip, and card transform in the same frame so hardware never drifts.
+ * Optics: glossy reflection tracks a fixed studio key light relative to the
+ * card's tilted surface normal (pitch, yaw, roll), calm at rest and refined on
+ * motion — never a flashy cursor-glued filter.
  */
 
 type Vec = { x: number; y: number };
+type Node = Vec & { px: number; py: number };
 
 /** Header-local coordinates: origin at the header's top centre, y grows down. */
 const RING_Y = 92;
@@ -27,7 +30,7 @@ const CLIP_DROP = 22;
 const CARD_TOP = RING_Y + CLIP_DROP;
 const ANCHOR_X = 60;
 const ANCHOR_Y = -110;
-const REST_ROPE_LEN = Math.hypot(ANCHOR_X, RING_Y - ANCHOR_Y);
+const SEGMENTS = 10;
 
 const STRAP_BASE_W = 12;
 const CAP_DEPTH = 13;
@@ -36,16 +39,18 @@ const CARD_RATIO = 816 / 1280;
 
 const STEP = 1 / 120;
 const GRAVITY = 2600;
+const STRAP_GRAVITY = 3100;
+const ROPE_ITERS = 8;
 
-/** Nonlinear elastic rubber spring constants (brisk snap-back, natural diminishing sway). */
-const K_X = 135;
-const C_X = 6.5;
-const K_Y = 175;
-const C_Y = 10.6;
-const RUBBER_HARDEN = 0.000006; // subtle extra snap-back acceleration on far pulls
-const C_PHI = 4.4;
+/** Pendulum-weighted restoring constants (brisk catch, silky diminishing sway). */
+const K_X = 105;
+const C_X = 5.0;
+const K_Y = 155;
+const C_Y = 8.8;
+const RUBBER_HARDEN = 0.000003;
+const C_PHI = 3.4;
 const MAX_SWING = (54 * Math.PI) / 180;
-const MIN_RY = -84; // keeps ring inside top edge during strong snap-back
+const MIN_RY = -84;
 
 const STRAP_TEXT = "FADD GRAPHICS  •  ".repeat(6);
 const CARD_RADIUS_STYLE = { borderRadius: "4.84% / 7.6%" } as const;
@@ -54,53 +59,45 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Progressive elastic curve: nearly 1:1 near origin, increasing rubber tension far out. */
 function elastic(value: number, softLimit: number) {
   return softLimit * Math.tanh(value / softLimit);
 }
 
-/** Build one flexible woven strap curve from top anchor to crimp cap base. */
-function strapCurve(
-  anchor: Vec,
-  end: Vec,
-  side: -1 | 1,
-  whipX: number,
-): { d: string; ratio: number } {
-  const dx = end.x - anchor.x;
-  const dy = end.y - anchor.y;
-  const dist = Math.hypot(dx, dy) || 1;
-  const ratio = dist / REST_ROPE_LEN;
-
-  // Slack outward bow when compressed; straightens tightly when stretched past rest.
-  const slackBow = ratio < 1 ? Math.sqrt(1 - ratio * ratio) * 72 : 0;
-  // Subtle lateral whip curve during fast snap-back or swing.
-  const whipBow = clamp(-whipX * 0.022, -16, 16);
-
-  const nx = -dy / dist;
-  const ny = dx / dist;
-  const midX = (anchor.x + end.x) / 2;
-  const midY = (anchor.y + end.y) / 2;
-
-  const ctrl1X = anchor.x + dx * 0.34 + side * nx * slackBow * 0.9 + whipBow * 0.7;
-  const ctrl1Y = Math.min(end.y - 6, anchor.y + dy * 0.34 + side * ny * slackBow * 0.5);
-  const ctrl2X = midX + dx * 0.16 + side * nx * slackBow * 0.75 + whipBow;
-  const ctrl2Y = Math.min(end.y - 4, midY + dy * 0.16 + side * ny * slackBow * 0.45);
-
-  // Right strap runs bottom-up so printed lettering continues naturally around the loop.
-  const d =
-    side === -1
-      ? `M${anchor.x.toFixed(1)} ${anchor.y.toFixed(1)} C${ctrl1X.toFixed(1)} ${ctrl1Y.toFixed(1)} ${ctrl2X.toFixed(1)} ${ctrl2Y.toFixed(1)} ${end.x.toFixed(1)} ${end.y.toFixed(1)}`
-      : `M${end.x.toFixed(1)} ${end.y.toFixed(1)} C${ctrl2X.toFixed(1)} ${ctrl2Y.toFixed(1)} ${ctrl1X.toFixed(1)} ${ctrl1Y.toFixed(1)} ${anchor.x.toFixed(1)} ${anchor.y.toFixed(1)}`;
-  return { d, ratio };
+function makeChain(anchor: Vec, end: Vec): Node[] {
+  const nodes: Node[] = [];
+  for (let i = 0; i <= SEGMENTS; i++) {
+    const t = i / SEGMENTS;
+    const x = anchor.x + (end.x - anchor.x) * t;
+    const y = anchor.y + (end.y - anchor.y) * t;
+    nodes.push({ x, y, px: x, py: y });
+  }
+  return nodes;
 }
 
-function buildStrapGeometry(rx: number, ry: number, whipX: number) {
+/** Catmull-Rom spline rendered as smooth cubic Bezier segments. */
+function smoothPath(points: Vec[], reverse = false) {
+  const pts = reverse ? [...points].reverse() : points;
+  let d = `M${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] ?? p2;
+    const c1x = p1.x + (p2.x - p0.x) / 6;
+    const c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6;
+    const c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function capEndpoints(rx: number, ry: number) {
   const pivotX = rx;
   const pivotY = RING_Y + ry;
   const anchorL: Vec = { x: -ANCHOR_X, y: ANCHOR_Y };
   const anchorR: Vec = { x: ANCHOR_X, y: ANCHOR_Y };
 
-  // Align crimp cap with bisector of both straps.
   let vxL = anchorL.x - pivotX;
   let vyL = anchorL.y - pivotY;
   const lenL = Math.hypot(vxL, vyL) || 1;
@@ -129,23 +126,104 @@ function buildStrapGeometry(rx: number, ry: number, whipX: number) {
   const baseX = pivotX + bx * CAP_DEPTH;
   const baseY = pivotY + by * CAP_DEPTH;
 
-  const endL: Vec = { x: baseX - nx * STRAP_GAP, y: baseY - ny * STRAP_GAP };
-  const endR: Vec = { x: baseX + nx * STRAP_GAP, y: baseY + ny * STRAP_GAP };
-
-  const left = strapCurve(anchorL, endL, -1, whipX);
-  const right = strapCurve(anchorR, endR, 1, whipX);
-
   return {
-    left: left.d,
-    right: right.d,
-    // Poisson thinning: real elastic straps get visibly slightly thinner when stretched.
-    widthL: clamp(STRAP_BASE_W / Math.sqrt(Math.max(left.ratio, 0.72)), 7.8, 12.8),
-    widthR: clamp(STRAP_BASE_W / Math.sqrt(Math.max(right.ratio, 0.72)), 7.8, 12.8),
+    anchorL,
+    anchorR,
+    endL: { x: baseX - nx * STRAP_GAP, y: baseY - ny * STRAP_GAP },
+    endR: { x: baseX + nx * STRAP_GAP, y: baseY + ny * STRAP_GAP },
     capDeg: (Math.atan2(bx, -by) * 180) / Math.PI,
   };
 }
 
-const REST_GEOMETRY = buildStrapGeometry(0, 0, 0);
+function stepStrapChain(chain: Node[], anchor: Vec, end: Vec, h2: number, side: -1 | 1) {
+  // Pin endpoints directly to anchor and moving crimp cap.
+  chain[0].x = anchor.x;
+  chain[0].y = anchor.y;
+  chain[0].px = anchor.x;
+  chain[0].py = anchor.y;
+  chain[SEGMENTS].x = end.x;
+  chain[SEGMENTS].y = end.y;
+  chain[SEGMENTS].px = end.x;
+  chain[SEGMENTS].py = end.y;
+
+  const chord = Math.hypot(end.x - anchor.x, end.y - anchor.y) || 1;
+  const isTaut = chord >= REST_ROPE_LEN;
+  // Taut side stays straight at exact span; slack side retains natural cloth length & drapes.
+  const segLen = isTaut ? chord / SEGMENTS : REST_SEG_LEN;
+
+  for (let i = 1; i < SEGMENTS; i++) {
+    const p = chain[i];
+    const t = i / SEGMENTS;
+    // Lower links carry slightly less damping so wave lag trails realistically near the clip.
+    const damp = 0.976 + t * 0.014;
+    const vx = clamp((p.x - p.px) * damp, -28, 28);
+    const vy = clamp((p.y - p.py) * damp, -28, 28);
+    p.px = p.x;
+    p.py = p.y;
+
+    // Gentle outward bias on slack side keeps left/right straps from collapsing together.
+    const slackBias = isTaut ? 0 : side * Math.max(0, 1 - chord / REST_ROPE_LEN) * 260 * Math.sin(t * Math.PI);
+    p.x += vx + slackBias * h2;
+    p.y += vy + STRAP_GRAVITY * (0.65 + t * 0.55) * h2;
+  }
+
+  for (let it = 0; it < ROPE_ITERS; it++) {
+    for (let i = 0; i < SEGMENTS; i++) {
+      const a = chain[i];
+      const b = chain[i + 1];
+      const invA = i === 0 ? 0 : 1;
+      const invB = i + 1 === SEGMENTS ? 0 : 1;
+      const w = invA + invB;
+      if (!w) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1e-6;
+      const diff = (dist - segLen) / (dist * w);
+      a.x += dx * diff * invA;
+      a.y += dy * diff * invA;
+      b.x -= dx * diff * invB;
+      b.y -= dy * diff * invB;
+    }
+
+    // Gentle fabric stiffness prevents sharp sawtooth folds while preserving wave flow.
+    for (let i = 0; i < SEGMENTS - 1; i++) {
+      const a = chain[i];
+      const c = chain[i + 2];
+      const invA = i === 0 ? 0 : 1;
+      const invC = i + 2 === SEGMENTS ? 0 : 1;
+      const w = invA + invC;
+      if (!w) continue;
+      const minLen = segLen * 1.72;
+      const dx = c.x - a.x;
+      const dy = c.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1e-6;
+      if (dist < minLen) {
+        const diff = ((dist - minLen) / (dist * w)) * 0.22;
+        a.x += dx * diff * invA;
+        a.y += dy * diff * invA;
+        c.x -= dx * diff * invC;
+        c.y -= dy * diff * invC;
+      }
+    }
+
+    // Keep cloth physically above the crimp cap so straps never cross onto the card face.
+    const maxY = end.y - 3;
+    for (let i = 1; i < SEGMENTS; i++) {
+      if (chain[i].y > maxY) chain[i].y = maxY;
+    }
+  }
+
+  return chord / REST_ROPE_LEN;
+}
+
+const REST_ENDS = capEndpoints(0, 0);
+const REST_ROPE_LEN = Math.hypot(
+  REST_ENDS.endL.x - REST_ENDS.anchorL.x,
+  REST_ENDS.endL.y - REST_ENDS.anchorL.y,
+);
+const REST_SEG_LEN = REST_ROPE_LEN / SEGMENTS;
+const REST_LEFT_D = smoothPath(makeChain(REST_ENDS.anchorL, REST_ENDS.endL), false);
+const REST_RIGHT_D = smoothPath(makeChain(REST_ENDS.anchorR, REST_ENDS.endR), true);
 const REST_HARDWARE = `translate(0 ${RING_Y})`;
 
 export function IdCard() {
@@ -197,15 +275,12 @@ export function IdCard() {
     let cardH = width * CARD_RATIO;
     let rodLen = CLIP_DROP + cardH / 2;
 
-    // Physical state: ring offset (rx, ry), velocity (rvx, rvy), swing angle phi & omega.
-    const sim = {
-      rx: 0,
-      ry: 0,
-      rvx: 0,
-      rvy: 0,
-      phi: 0,
-      omega: 0,
-    };
+    const sim = { rx: 0, ry: 0, rvx: 0, rvy: 0, phi: 0, omega: 0 };
+    const initEnds = capEndpoints(0, 0);
+    const chainL = makeChain(initEnds.anchorL, initEnds.endL);
+    const chainR = makeChain(initEnds.anchorR, initEnds.endR);
+    let ratioL = 1;
+    let ratioR = 1;
 
     let press: {
       id: number;
@@ -237,7 +312,7 @@ export function IdCard() {
     } | null = null;
 
     const hover = { active: false, hx: 50, hy: 50 };
-    const view = { hx: 50, hy: 50, tiltX: 0, tiltY: 0, sheen: 0, lift: 0 };
+    const view = { tiltX: 0, tiltY: 0, lift: 0 };
 
     let raf = 0;
     let last = 0;
@@ -268,7 +343,6 @@ export function IdCard() {
     }
 
     function computeDragTarget(rawDx: number, rawDy: number, startRx: number, startRy: number, u: number) {
-      // Generous stretchy rubber limits so you can pull far in every direction.
       const limitX = Math.max(width * 0.62, 210);
       const limitDown = 290;
       const limitUp = 135;
@@ -279,7 +353,6 @@ export function IdCard() {
       const effX = elastic(totalX, limitX);
       const effY = totalY >= 0 ? elastic(totalY, limitDown) : elastic(totalY, limitUp);
 
-      // Organic pendulum tilt based on lateral pull and which side/corner was pinched.
       const leverFactor = clamp(u / Math.max(width * 0.5, 1), -1, 1);
       const phiFromPull = clamp(-effX * 0.0022, -0.42, 0.42);
       const phiFromLever = clamp(-leverFactor * Math.max(0, effY) * 0.0014, -0.28, 0.28);
@@ -309,8 +382,8 @@ export function IdCard() {
     }
 
     function step() {
+      const h2 = STEP * STEP;
       if (drag) {
-        // High-stiffness tracking while held: stays glued 1:1 under finger with organic tilt.
         const follow = 0.52;
         const prevRx = sim.rx;
         const prevRy = sim.ry;
@@ -326,70 +399,68 @@ export function IdCard() {
         sim.rvx = (sim.rx - prevRx) / STEP;
         sim.rvy = (sim.ry - prevRy) / STEP;
         sim.omega = (sim.phi - prevPhi) / STEP;
-        return;
+      } else {
+        // Free pendulum-weighted return motion.
+        const disp2 = sim.rx * sim.rx + sim.ry * sim.ry;
+        const harden = 1 + RUBBER_HARDEN * disp2;
+
+        const ax = -K_X * harden * sim.rx - C_X * sim.rvx;
+        const ay = -K_Y * harden * sim.ry - C_Y * sim.rvy;
+
+        sim.rvx += ax * STEP;
+        sim.rvy += ay * STEP;
+        sim.rx += sim.rvx * STEP;
+        sim.ry += sim.rvy * STEP;
+
+        if (sim.ry < MIN_RY) {
+          sim.ry = MIN_RY;
+          if (sim.rvy < 0) sim.rvy *= -0.25;
+        }
+
+        const alpha =
+          -(GRAVITY / Math.max(rodLen, 80)) * Math.sin(sim.phi) -
+          (ax / Math.max(rodLen, 80)) * Math.cos(sim.phi) * 0.58 -
+          C_PHI * sim.omega;
+
+        sim.omega += alpha * STEP;
+        sim.phi += sim.omega * STEP;
+        if (Math.abs(sim.phi) > MAX_SWING) {
+          sim.phi = Math.sign(sim.phi) * MAX_SWING;
+          sim.omega *= -0.35;
+        }
       }
 
-      // Free rubber-band snap-back + coupled physical pendulum.
-      const disp2 = sim.rx * sim.rx + sim.ry * sim.ry;
-      const harden = 1 + RUBBER_HARDEN * disp2;
-
-      const ax = -K_X * harden * sim.rx - C_X * sim.rvx;
-      const ay = -K_Y * harden * sim.ry - C_Y * sim.rvy;
-
-      sim.rvx += ax * STEP;
-      sim.rvy += ay * STEP;
-      sim.rx += sim.rvx * STEP;
-      sim.ry += sim.rvy * STEP;
-
-      // Soft top ceiling so a strong snap-back cannot vanish off-screen.
-      if (sim.ry < MIN_RY) {
-        sim.ry = MIN_RY;
-        if (sim.rvy < 0) sim.rvy *= -0.25;
-      }
-
-      // Real pendulum coupling: horizontal snap-back acceleration whips the card bottom!
-      const alpha =
-        -(GRAVITY / Math.max(rodLen, 80)) * Math.sin(sim.phi) -
-        (ax / Math.max(rodLen, 80)) * Math.cos(sim.phi) * 0.52 -
-        C_PHI * sim.omega;
-
-      sim.omega += alpha * STEP;
-      sim.phi += sim.omega * STEP;
-      if (Math.abs(sim.phi) > MAX_SWING) {
-        sim.phi = Math.sign(sim.phi) * MAX_SWING;
-        sim.omega *= -0.35;
-      }
+      // Passive flexible cloth simulation follows current crimp cap position cleanly.
+      const ends = capEndpoints(sim.rx, sim.ry);
+      ratioL = stepStrapChain(chainL, ends.anchorL, ends.endL, h2, -1);
+      ratioR = stepStrapChain(chainR, ends.anchorR, ends.endR, h2, 1);
     }
 
     function updateView(dt: number) {
       const phiDeg = (sim.phi * 180) / Math.PI;
-      const dragVelX = drag ? clamp(drag.vx / 170, -11, 11) : clamp(sim.rvx / 180, -9, 9);
-      const dragVelY = drag ? clamp(drag.vy / 220, -6, 6) : clamp(sim.rvy / 240, -5, 5);
       const hoverOn = hover.active && !drag;
-      const targetHx = hoverOn || drag ? hover.hx : 50;
-      const targetHy = hoverOn || drag ? hover.hy : 50;
-      const motionGlow = Math.min(1, Math.hypot(sim.rvx, sim.rvy) / 900 + Math.abs(sim.omega) * 0.25);
+      const dragVelX = drag ? clamp(drag.vx / 210, -8, 8) : clamp(sim.rvx / 230, -6, 6);
+      const dragVelY = drag ? clamp(drag.vy / 260, -5, 5) : clamp(sim.rvy / 280, -4, 4);
 
-      const targets = {
-        hx: targetHx,
-        hy: targetHy,
-        tiltX:
-          (0.5 - targetHy / 100) * (hoverOn ? 15 : 8) -
-          clamp(sim.ry * 0.04, -5, 7) +
-          dragVelY * 0.6,
-        tiltY:
-          (targetHx / 100 - 0.5) * (hoverOn ? 19 : 10) +
-          clamp(sim.omega * 2.2, -9, 9) +
-          dragVelX * 0.7,
-        sheen: Math.max(hoverOn ? 1 : 0, drag ? 1 : 0, motionGlow),
-        lift: drag ? 1 : hoverOn ? 0.55 : 0,
-      };
-      const a = 1 - Math.exp(-dt * (drag ? 20 : 12));
+      // Physical card tilt: driven by pointer on desktop hover, and motion/weight on touch.
+      const targetTiltX = hoverOn
+        ? (0.5 - hover.hy / 100) * 14
+        : clamp(-sim.ry * 0.032 + dragVelY * 0.55, -8, 8);
+      const targetTiltY = hoverOn
+        ? (hover.hx / 100 - 0.5) * 17
+        : clamp(sim.omega * 2.1 + dragVelX * 0.65, -10, 10);
+      const targetLift = drag ? 1 : hoverOn ? 0.55 : 0;
+
+      const a = 1 - Math.exp(-dt * (drag ? 18 : 11));
       let settled = true;
-      for (const key of Object.keys(targets) as (keyof typeof targets)[]) {
-        view[key] += (targets[key] - view[key]) * a;
-        if (Math.abs(targets[key] - view[key]) > 0.01) settled = false;
-        else view[key] = targets[key];
+      for (const [k, t] of [
+        ["tiltX", targetTiltX],
+        ["tiltY", targetTiltY],
+        ["lift", targetLift],
+      ] as const) {
+        view[k] += (t - view[k]) * a;
+        if (Math.abs(t - view[k]) > 0.015) settled = false;
+        else view[k] = t;
       }
       return { phiDeg, settled };
     }
@@ -401,12 +472,24 @@ export function IdCard() {
         if (!g) return;
         const uses = g.querySelectorAll("use");
         if (uses[0]) uses[0].setAttribute("stroke-width", w.toFixed(2));
-        if (uses[1]) uses[1].setAttribute("stroke-width", Math.max(w - 1.8, 4).toFixed(2));
-        if (uses[2]) uses[2].setAttribute("stroke-width", Math.max(w - 3.4, 2.5).toFixed(2));
-        if (uses[3]) uses[3].setAttribute("stroke-width", Math.max(w - 3.4, 2.5).toFixed(2));
+        if (uses[1]) uses[1].setAttribute("stroke-width", Math.max(w - 1.8, 5).toFixed(2));
+        if (uses[2]) uses[2].setAttribute("stroke-width", Math.max(w - 3.4, 3.5).toFixed(2));
+        if (uses[3]) uses[3].setAttribute("stroke-width", Math.max(w - 3.4, 3.5).toFixed(2));
       };
       setGroup(strapGroupL, wL);
       setGroup(strapGroupR, wR);
+    }
+
+    function strapMotionEnergy() {
+      let sum = 0;
+      for (let i = 1; i < SEGMENTS; i++) {
+        sum +=
+          Math.abs(chainL[i].x - chainL[i].px) +
+          Math.abs(chainL[i].y - chainL[i].py) +
+          Math.abs(chainR[i].x - chainR[i].px) +
+          Math.abs(chainR[i].y - chainR[i].py);
+      }
+      return sum;
     }
 
     function render(phiDeg: number) {
@@ -414,31 +497,86 @@ export function IdCard() {
       const py = RING_Y + sim.ry;
       rig.style.transform = `translate3d(${px.toFixed(2)}px, ${sim.ry.toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg)`;
 
-      const g = buildStrapGeometry(px, sim.ry, sim.rvx);
-      strapLeft.setAttribute("d", g.left);
-      strapRight.setAttribute("d", g.right);
-      applyStrapWidths(g.widthL, g.widthR);
+      const ends = capEndpoints(px, sim.ry);
+      strapLeft.setAttribute("d", smoothPath(chainL, false));
+      strapRight.setAttribute("d", smoothPath(chainR, true));
+
+      // Keep woven lanyard strap width realistic and consistent (minimal taper only at extreme pull).
+      const wL = clamp(STRAP_BASE_W - Math.max(0, ratioL - 1) * 1.1, 10.6, STRAP_BASE_W);
+      const wR = clamp(STRAP_BASE_W - Math.max(0, ratioR - 1) * 1.1, 10.6, STRAP_BASE_W);
+      applyStrapWidths(wL, wR);
 
       const at = `translate(${px.toFixed(2)} ${py.toFixed(2)})`;
-      cap.setAttribute("transform", `${at} rotate(${g.capDeg.toFixed(2)})`);
+      cap.setAttribute("transform", `${at} rotate(${ends.capDeg.toFixed(2)})`);
       ring.setAttribute("transform", at);
       clip.setAttribute("transform", `${at} rotate(${phiDeg.toFixed(3)})`);
 
-      const scale = 1 + view.lift * 0.018;
+      const scale = 1 + view.lift * 0.016;
       card.style.transform = `rotateX(${view.tiltX.toFixed(2)}deg) rotateY(${view.tiltY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-      const hx = view.hx + phiDeg * 1.4;
+
+      // Optical specular reflection against a fixed studio key light (top-left, slightly forward).
+      // Tilting the surface normal shifts the reflection across the plastic card naturally.
+      const yaw = (view.tiltY * Math.PI) / 180;
+      const pitch = (view.tiltX * Math.PI) / 180;
+      const nx = Math.sin(yaw);
+      const ny = -Math.sin(pitch) * Math.cos(yaw);
+      const nz = Math.cos(pitch) * Math.cos(yaw);
+
+      // Fixed overhead studio key light (normalized).
+      const lx = -0.26;
+      const ly = -0.44;
+      const lz = 0.86;
+      const ndotl = clamp(nx * lx + ny * ly + nz * lz, 0, 1);
+
+      // Half-vector reflection position maps smoothly onto the card surface (not glued to mouse).
+      const gx = clamp(14 - nx * 165 - Math.sin(sim.phi) * 48, -42, 72);
+      const hx = clamp(32 - nx * 140 - Math.sin(sim.phi) * 28, 6, 94);
+      const hy = clamp(24 + ny * 120 - clamp(sim.ry * 0.06, -12, 12), 4, 88);
+      const specAng = clamp(118 - phiDeg * 0.45 + view.tiltY * 0.65, 96, 140);
+
+      // Calm resting reflection; rises smoothly & tastefully when angled toward the light.
+      const motionBoost = clamp(
+        (Math.abs(view.tiltX) + Math.abs(view.tiltY)) / 24 + Math.abs(phiDeg) / 55,
+        0,
+        1,
+      );
+      const glossAlpha = clamp(0.14 + motionBoost * 0.24 + (ndotl - 0.8) * 0.28, 0.10, 0.42);
+      const holoAlpha = clamp(0.03 + motionBoost * 0.21, 0.02, 0.24);
+      const rimAlpha = clamp(0.08 + motionBoost * 0.18, 0.06, 0.26);
+
       card.style.setProperty("--idc-hx", hx.toFixed(2));
-      card.style.setProperty("--idc-hy", view.hy.toFixed(2));
-      card.style.setProperty("--idc-gx", (-65 + view.hx * 1.8 + phiDeg * 2.4).toFixed(2));
-      card.style.setProperty("--idc-sheen", view.sheen.toFixed(3));
+      card.style.setProperty("--idc-hy", hy.toFixed(2));
+      card.style.setProperty("--idc-gx", gx.toFixed(2));
+      card.style.setProperty("--idc-ang", `${specAng.toFixed(1)}deg`);
+      card.style.setProperty("--idc-gloss-a", glossAlpha.toFixed(3));
+      card.style.setProperty("--idc-holo-a", holoAlpha.toFixed(3));
+      card.style.setProperty("--idc-rim-a", rimAlpha.toFixed(3));
       card.style.setProperty(
         "--idc-sx",
-        ((0.5 - view.hx / 100) * 24 - px * 0.1 - phiDeg * 0.55).toFixed(2),
+        (-nx * 24 - px * 0.1 - phiDeg * 0.5).toFixed(2),
       );
       card.style.setProperty(
         "--idc-sy",
-        (18 + (view.hy / 100) * 10 + Math.max(0, sim.ry) * 0.12).toFixed(2),
+        (19 - ny * 10 + Math.max(0, sim.ry) * 0.12).toFixed(2),
       );
+    }
+
+    function snapToRest() {
+      sim.rx = 0;
+      sim.ry = 0;
+      sim.rvx = 0;
+      sim.rvy = 0;
+      sim.phi = 0;
+      sim.omega = 0;
+      ratioL = 1;
+      ratioR = 1;
+      const ends = capEndpoints(0, 0);
+      const restL = makeChain(ends.anchorL, ends.endL);
+      const restR = makeChain(ends.anchorR, ends.endR);
+      for (let i = 0; i <= SEGMENTS; i++) {
+        Object.assign(chainL[i], restL[i]);
+        Object.assign(chainR[i], restR[i]);
+      }
     }
 
     function frame(now: number) {
@@ -462,17 +600,13 @@ export function IdCard() {
         Math.abs(sim.rvx) < 4 &&
         Math.abs(sim.rvy) < 4 &&
         Math.abs(sim.phi) < 0.005 &&
-        Math.abs(sim.omega) < 0.05;
+        Math.abs(sim.omega) < 0.05 &&
+        strapMotionEnergy() < 0.35;
 
       calmFrames = isCalm ? calmFrames + 1 : 0;
       if (calmFrames > 10) {
         calmFrames = 0;
-        sim.rx = 0;
-        sim.ry = 0;
-        sim.rvx = 0;
-        sim.rvy = 0;
-        sim.phi = 0;
-        sim.omega = 0;
+        snapToRest();
         render(0);
         raf = 0;
         return;
@@ -576,17 +710,16 @@ export function IdCard() {
 
       const released = drag;
       const staleMs = performance.now() - released.lastT;
-      // If user held still before lifting, let pure rubber tension snap it back cleanly.
       const momentumScale = staleMs > 90 ? 0 : clamp(1 - staleMs / 90, 0, 1);
       const releaseVx = released.vx * momentumScale;
       const releaseVy = released.vy * momentumScale;
 
       if (Math.hypot(releaseVx, releaseVy) > 50) {
-        sim.rvx = clamp(releaseVx * 0.72, -1100, 1100);
-        sim.rvy = clamp(releaseVy * 0.58, -900, 900);
+        sim.rvx = clamp(releaseVx * 0.72, -1050, 1050);
+        sim.rvy = clamp(releaseVy * 0.56, -850, 850);
         const lever = clamp(released.u / Math.max(width * 0.5, 1), -1, 1);
         sim.omega += clamp(
-          (-releaseVx / Math.max(rodLen, 80)) * 0.65 - lever * (releaseVy / 520),
+          (-releaseVx / Math.max(rodLen, 80)) * 0.68 - lever * (releaseVy / 520),
           -8,
           8,
         );
@@ -706,8 +839,8 @@ export function IdCard() {
         className="pointer-events-none absolute top-0 left-1/2 z-30 overflow-visible"
       >
         <defs>
-          <path id="idc-strap-l" ref={strapLeftRef} d={REST_GEOMETRY.left} />
-          <path id="idc-strap-r" ref={strapRightRef} d={REST_GEOMETRY.right} />
+          <path id="idc-strap-l" ref={strapLeftRef} d={REST_LEFT_D} />
+          <path id="idc-strap-r" ref={strapRightRef} d={REST_RIGHT_D} />
           <linearGradient id="idc-metal-h" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="#8b8d96" />
             <stop offset="0.35" stopColor="#e7e8ec" />
