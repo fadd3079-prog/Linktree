@@ -267,14 +267,18 @@ const REST_HARDWARE = `translate(0 ${RING_Y})`;
 export function IdCard() {
   const containerRef = useRef<HTMLDivElement>(null);
   const rigRef = useRef<HTMLDivElement>(null);
+  const shadowPlaneNearRef = useRef<HTMLDivElement>(null);
+  const shadowPlaneFarRef = useRef<HTMLDivElement>(null);
   const shadowNearRef = useRef<HTMLDivElement>(null);
   const shadowFarRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const strapLeftRef = useRef<SVGPathElement>(null);
   const strapRightRef = useRef<SVGPathElement>(null);
   const strapShadowGroupRef = useRef<SVGGElement>(null);
-  const shadowLeftRef = useRef<SVGUseElement>(null);
-  const shadowRightRef = useRef<SVGUseElement>(null);
+  const shadowStrapLeftRef = useRef<SVGPathElement>(null);
+  const shadowStrapRightRef = useRef<SVGPathElement>(null);
+  const shadowStrapLeftCoreRef = useRef<SVGPathElement>(null);
+  const shadowStrapRightCoreRef = useRef<SVGPathElement>(null);
   const strapGroupLRef = useRef<SVGGElement>(null);
   const strapGroupRRef = useRef<SVGGElement>(null);
   const capRef = useRef<SVGGElement>(null);
@@ -282,7 +286,7 @@ export function IdCard() {
   const clipRef = useRef<SVGGElement>(null);
   const capShadowRef = useRef<SVGGElement>(null);
   const ringShadowRef = useRef<SVGGElement>(null);
-  const clipShadowRef = useRef<SVGGElement>(null);
+  const tabShadowRef = useRef<SVGGElement>(null);
   const hwShadowGroupRef = useRef<SVGGElement>(null);
 
   useEffect(() => {
@@ -299,14 +303,18 @@ export function IdCard() {
     if (Object.values(nodes).some((node) => !node)) return;
     const container = nodes.container as HTMLDivElement;
     const rig = nodes.rig as HTMLDivElement;
+    const shadowPlaneNear = shadowPlaneNearRef.current;
+    const shadowPlaneFar = shadowPlaneFarRef.current;
     const shadowNear = shadowNearRef.current;
     const shadowFar = shadowFarRef.current;
     const card = nodes.card as HTMLDivElement;
     const strapLeft = nodes.strapLeft as SVGPathElement;
     const strapRight = nodes.strapRight as SVGPathElement;
     const strapShadowGroup = strapShadowGroupRef.current;
-    const shadowLeft = shadowLeftRef.current;
-    const shadowRight = shadowRightRef.current;
+    const shadowStrapLeft = shadowStrapLeftRef.current;
+    const shadowStrapRight = shadowStrapRightRef.current;
+    const shadowStrapLeftCore = shadowStrapLeftCoreRef.current;
+    const shadowStrapRightCore = shadowStrapRightCoreRef.current;
     const strapGroupL = strapGroupLRef.current;
     const strapGroupR = strapGroupRRef.current;
     const cap = nodes.cap as SVGGElement;
@@ -314,7 +322,7 @@ export function IdCard() {
     const clip = nodes.clip as SVGGElement;
     const capShadow = capShadowRef.current;
     const ringShadow = ringShadowRef.current;
-    const clipShadow = clipShadowRef.current;
+    const tabShadow = tabShadowRef.current;
     const hwShadowGroup = hwShadowGroupRef.current;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -549,9 +557,13 @@ export function IdCard() {
       return { phiDeg, settled };
     }
 
-    function applyStrapWidths(wL: number, wR: number) {
-      if (shadowLeft) shadowLeft.setAttribute("stroke-width", (wL + 1.2).toFixed(2));
-      if (shadowRight) shadowRight.setAttribute("stroke-width", (wR + 1.2).toFixed(2));
+    function applyStrapWidths(wL: number, wR: number, elev: number) {
+      const penumbraExtra = 2.6 + elev * 7.5;
+      const coreExtra = 0.6 + elev * 2.2;
+      if (shadowStrapLeft) shadowStrapLeft.setAttribute("stroke-width", (wL + penumbraExtra).toFixed(2));
+      if (shadowStrapRight) shadowStrapRight.setAttribute("stroke-width", (wR + penumbraExtra).toFixed(2));
+      if (shadowStrapLeftCore) shadowStrapLeftCore.setAttribute("stroke-width", (wL + coreExtra).toFixed(2));
+      if (shadowStrapRightCore) shadowStrapRightCore.setAttribute("stroke-width", (wR + coreExtra).toFixed(2));
       const setGroup = (g: SVGGElement | null, w: number) => {
         if (!g) return;
         const uses = g.querySelectorAll("use");
@@ -582,13 +594,22 @@ export function IdCard() {
       rig.style.transform = `translate3d(${px.toFixed(2)}px, ${sim.ry.toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg)`;
 
       const ends = capEndpoints(px, sim.ry, capAngle);
-      strapLeft.setAttribute("d", smoothPath(chainL, false));
-      strapRight.setAttribute("d", smoothPath(chainR, true));
+      const dL = smoothPath(chainL, false);
+      const dR = smoothPath(chainR, true);
+      strapLeft.setAttribute("d", dL);
+      strapRight.setAttribute("d", dR);
+      if (shadowStrapLeft) shadowStrapLeft.setAttribute("d", dL);
+      if (shadowStrapRight) shadowStrapRight.setAttribute("d", dR);
+      if (shadowStrapLeftCore) shadowStrapLeftCore.setAttribute("d", dL);
+      if (shadowStrapRightCore) shadowStrapRightCore.setAttribute("d", dR);
+
+      // Unified elevation (0 = calm hanging close to wall, 1+ = lifted & angled forward).
+      const elev = clamp(view.z / 24, 0, 1.1);
 
       // Keep woven lanyard strap width realistic and consistent (minimal taper only at extreme pull).
       const wL = clamp(STRAP_BASE_W - Math.max(0, ratioL - 1) * 1.1, 10.6, STRAP_BASE_W);
       const wR = clamp(STRAP_BASE_W - Math.max(0, ratioR - 1) * 1.1, 10.6, STRAP_BASE_W);
-      applyStrapWidths(wL, wR);
+      applyStrapWidths(wL, wR, elev);
 
       const at = `translate(${px.toFixed(2)} ${py.toFixed(2)})`;
       const capTransform = `${at} rotate(${ends.capDeg.toFixed(2)})`;
@@ -597,8 +618,6 @@ export function IdCard() {
       ring.setAttribute("transform", at);
       clip.setAttribute("transform", clipTransform);
 
-      // Unified elevation (0 = calm hanging close to wall, 1+ = lifted & angled forward).
-      const elev = clamp(view.z / 24, 0, 1.1);
       const zCard = view.z;
       const scale = 1 + elev * 0.018;
       card.style.transform = `translate3d(0, 0, ${zCard.toFixed(2)}px) rotateX(${view.tiltX.toFixed(2)}deg) rotateY(${view.tiltY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
@@ -645,42 +664,51 @@ export function IdCard() {
       card.style.setProperty("--idc-rim-a", rimAlpha.toFixed(3));
       card.style.setProperty("--idc-rim-ang", `${rimAng.toFixed(1)}deg`);
 
-      // Unified dynamic cast shadows from the exact same LIGHT_X/Y/Z projection (pure GPU transform+opacity).
-      const cardHeightEff = 20 + zCard * 1.15;
-      const sxNear = cardHeightEff * SHADOW_DIR_X * 0.42 - nx * 8;
-      const syNear = cardHeightEff * SHADOW_DIR_Y * 0.42 + ny * 6;
-      const sxFar = cardHeightEff * SHADOW_DIR_X * 0.92 - nx * 16;
-      const syFar = cardHeightEff * SHADOW_DIR_Y * 0.92 + ny * 10;
-      const cosY = Math.max(0.86, Math.cos(yaw));
-      const cosX = Math.max(0.88, Math.cos(pitch));
+      // Unified dynamic cast shadows on the wall plane (behind card & straps, zero contact detachment).
+      const cardHeightEff = 14 + zCard * 1.3;
+      const sxNear = cardHeightEff * SHADOW_DIR_X * 0.42 - nx * 7;
+      const syNear = cardHeightEff * SHADOW_DIR_Y * 0.42 + ny * 5;
+      const sxFar = cardHeightEff * SHADOW_DIR_X * 1.05 - nx * 18;
+      const syFar = cardHeightEff * SHADOW_DIR_Y * 1.05 + ny * 12;
+      // Match perspective tilt onto the wall shadow so the lifted corner spreads & softens naturally.
+      const sTiltX = (view.tiltX * 0.5).toFixed(2);
+      const sTiltY = (view.tiltY * 0.5).toFixed(2);
 
+      if (shadowPlaneNear) {
+        shadowPlaneNear.style.transform = `translate3d(${(px + sxNear).toFixed(2)}px, ${(sim.ry + syNear).toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg)`;
+      }
       if (shadowNear) {
-        shadowNear.style.transform = `translate3d(${(px + sxNear).toFixed(2)}px, ${(sim.ry + syNear).toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg) scale(${(cosY * (0.985 + elev * 0.015)).toFixed(4)}, ${(cosX * (0.985 + elev * 0.015)).toFixed(4)})`;
-        shadowNear.style.opacity = clamp(0.84 - elev * 0.44, 0.32, 0.86).toFixed(3);
+        shadowNear.style.transform = `perspective(920px) rotateX(${sTiltX}deg) rotateY(${sTiltY}deg) scale(${(0.985 + elev * 0.015).toFixed(4)})`;
+        shadowNear.style.opacity = clamp(0.86 - elev * 0.54, 0.24, 0.88).toFixed(3);
+      }
+      if (shadowPlaneFar) {
+        shadowPlaneFar.style.transform = `translate3d(${(px + sxFar).toFixed(2)}px, ${(sim.ry + syFar).toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg)`;
       }
       if (shadowFar) {
-        shadowFar.style.transform = `translate3d(${(px + sxFar).toFixed(2)}px, ${(sim.ry + syFar).toFixed(2)}px, 0) rotate(${phiDeg.toFixed(3)}deg) scale(${(cosY * (1 + elev * 0.075)).toFixed(4)}, ${(cosX * (1 + elev * 0.075)).toFixed(4)})`;
-        shadowFar.style.opacity = clamp(0.36 + elev * 0.42, 0.32, 0.78).toFixed(3);
+        shadowFar.style.transform = `perspective(920px) rotateX(${sTiltX}deg) rotateY(${sTiltY}deg) scale(${(1 + elev * 0.085).toFixed(4)})`;
+        shadowFar.style.opacity = clamp(0.32 + elev * 0.46, 0.28, 0.78).toFixed(3);
       }
 
-      // Lanyard straps & metal hardware cast matching down-right shadows tied to the same light.
-      const strapDist = 8 + elev * 10;
+      // Straps and upper hardware (cap, ring, tab) live away from the wall -> cast soft wall shadows behind card.
+      // The metal clamp attached directly to the PVC card casts NO floating shadow onto the card face.
+      const strapPullSep = clamp(1 + Math.max(0, (ratioL + ratioR) * 0.5 - 1) * 0.45, 1, 1.45);
+      const strapDist = (6.5 + elev * 10.5) * strapPullSep;
       const stx = strapDist * SHADOW_DIR_X;
       const sty = strapDist * SHADOW_DIR_Y;
       if (strapShadowGroup) {
         strapShadowGroup.setAttribute("transform", `translate(${stx.toFixed(2)} ${sty.toFixed(2)})`);
-        strapShadowGroup.style.opacity = clamp(0.86 - elev * 0.30, 0.46, 0.90).toFixed(3);
+        strapShadowGroup.style.opacity = clamp(0.92 - elev * 0.36, 0.42, 0.94).toFixed(3);
       }
-      const hwDist = 5.5 + elev * 4.5;
+      const hwDist = 7 + elev * 11;
       const hwx = hwDist * SHADOW_DIR_X;
       const hwy = hwDist * SHADOW_DIR_Y;
       if (hwShadowGroup) {
         hwShadowGroup.setAttribute("transform", `translate(${hwx.toFixed(2)} ${hwy.toFixed(2)})`);
-        hwShadowGroup.style.opacity = clamp(0.88 - elev * 0.28, 0.48, 0.92).toFixed(3);
+        hwShadowGroup.style.opacity = clamp(0.88 - elev * 0.36, 0.40, 0.92).toFixed(3);
       }
       if (capShadow) capShadow.setAttribute("transform", capTransform);
       if (ringShadow) ringShadow.setAttribute("transform", at);
-      if (clipShadow) clipShadow.setAttribute("transform", clipTransform);
+      if (tabShadow) tabShadow.setAttribute("transform", clipTransform);
     }
 
     function settleToIdle() {
@@ -913,23 +941,66 @@ export function IdCard() {
     <div ref={containerRef} className="pointer-events-none relative z-20 w-full max-w-[480px] select-none">
       <div aria-hidden="true" style={{ height: CARD_TOP }} />
 
-      {/* Wall-plane dynamic cast shadows behind the card (crossfaded near/far, zero blur repaint) */}
+      {/* Wall-plane dynamic cast shadows behind card & straps (zero blur repaint) */}
       <div
-        ref={shadowFarRef}
+        ref={shadowPlaneFarRef}
         aria-hidden="true"
-        style={{ ...CARD_RADIUS_STYLE, top: CARD_TOP, transformOrigin: `50% -${CLIP_DROP}px` }}
-        className="idc-shadow-far pointer-events-none absolute right-0 left-0 aspect-[1280/816] will-change-transform"
-      />
+        style={{ top: CARD_TOP, transformOrigin: `50% -${CLIP_DROP}px` }}
+        className="idc-shadow-plane-far pointer-events-none absolute right-0 left-0 z-0 aspect-[1280/816] will-change-transform"
+      >
+        <div
+          ref={shadowFarRef}
+          style={{ ...CARD_RADIUS_STYLE, transformOrigin: "50% 0%" }}
+          className="idc-shadow-far h-full w-full will-change-transform"
+        />
+      </div>
       <div
-        ref={shadowNearRef}
+        ref={shadowPlaneNearRef}
         aria-hidden="true"
-        style={{ ...CARD_RADIUS_STYLE, top: CARD_TOP, transformOrigin: `50% -${CLIP_DROP}px` }}
-        className="idc-shadow-near pointer-events-none absolute right-0 left-0 aspect-[1280/816] will-change-transform"
-      />
+        style={{ top: CARD_TOP, transformOrigin: `50% -${CLIP_DROP}px` }}
+        className="idc-shadow-plane-near pointer-events-none absolute right-0 left-0 z-0 aspect-[1280/816] will-change-transform"
+      >
+        <div
+          ref={shadowNearRef}
+          style={{ ...CARD_RADIUS_STYLE, transformOrigin: "50% 0%" }}
+          className="idc-shadow-near h-full w-full will-change-transform"
+        />
+      </div>
+
+      {/* Wall-plane SVG shadow layer (behind card & straps, so upper hardware NEVER casts floating shadow onto the card face) */}
+      <svg
+        aria-hidden="true"
+        width="1"
+        height="1"
+        className="pointer-events-none absolute top-0 left-1/2 z-0 overflow-visible"
+      >
+        <g ref={strapShadowGroupRef} fill="none" strokeLinecap="round" transform="translate(2.5 3.8)">
+          {/* Soft wide outer penumbra */}
+          <path ref={shadowStrapLeftRef} d={REST_LEFT_D} stroke="var(--lt-strap-shadow)" strokeWidth={STRAP_BASE_W + 2.6} />
+          <path ref={shadowStrapRightRef} d={REST_RIGHT_D} stroke="var(--lt-strap-shadow)" strokeWidth={STRAP_BASE_W + 2.6} />
+          {/* Slightly tighter core */}
+          <path ref={shadowStrapLeftCoreRef} d={REST_LEFT_D} stroke="var(--lt-strap-shadow-core)" strokeWidth={STRAP_BASE_W + 0.6} />
+          <path ref={shadowStrapRightCoreRef} d={REST_RIGHT_D} stroke="var(--lt-strap-shadow-core)" strokeWidth={STRAP_BASE_W + 0.6} />
+        </g>
+
+        <g ref={hwShadowGroupRef} fill="var(--lt-clip-shadow)" transform="translate(2.7 4.1)">
+          {/* Upper clip tab only (above card top edge) — the clamp attached to the card stays strictly in contact */}
+          <g ref={tabShadowRef} transform={REST_HARDWARE}>
+            <rect x={-5.8} y={-1.8} width={11.6} height={CLIP_DROP - 2.5} rx={3} />
+          </g>
+          <g ref={ringShadowRef} transform={REST_HARDWARE} fill="none">
+            <circle r={4.6} stroke="var(--lt-clip-shadow)" strokeWidth={4.2} />
+          </g>
+          <g ref={capShadowRef} transform={REST_HARDWARE}>
+            <rect x={-4} y={-9.5} width={8} height={7} rx={2} />
+            <rect x={-13} y={-24} width={26} height={17} rx={4} />
+          </g>
+        </g>
+      </svg>
 
       <div
         ref={rigRef}
-        className="pointer-events-none relative w-full will-change-transform"
+        className="pointer-events-none relative z-10 w-full will-change-transform"
         style={{ transformOrigin: `50% -${CLIP_DROP}px` }}
       >
         <div style={{ perspective: 920 }}>
@@ -975,7 +1046,7 @@ export function IdCard() {
         aria-hidden="true"
         width="1"
         height="1"
-        className="pointer-events-none absolute top-0 left-1/2 z-30 overflow-visible"
+        className="pointer-events-none absolute top-0 left-1/2 z-20 overflow-visible"
       >
         <defs>
           <path id="idc-strap-l" ref={strapLeftRef} d={REST_LEFT_D} />
@@ -992,37 +1063,13 @@ export function IdCard() {
             <stop offset="0.45" stopColor="#c6c8ce" />
             <stop offset="1" stopColor="#85878f" />
           </linearGradient>
+          {/* Flush ambient-occlusion contact crease right where the metal clamp presses onto the card */}
+          <linearGradient id="idc-clamp-ao" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="rgba(0,0,0,0.34)" />
+            <stop offset="0.45" stopColor="rgba(0,0,0,0.12)" />
+            <stop offset="1" stopColor="rgba(0,0,0,0)" />
+          </linearGradient>
         </defs>
-
-        {/* Dynamic cast shadow of both straps aligned to the shared studio key light */}
-        <g
-          ref={strapShadowGroupRef}
-          fill="none"
-          stroke="var(--lt-strap-shadow)"
-          transform="translate(3.1 4.7)"
-        >
-          <use ref={shadowLeftRef} href="#idc-strap-l" strokeWidth={STRAP_BASE_W + 1.2} />
-          <use ref={shadowRightRef} href="#idc-strap-r" strokeWidth={STRAP_BASE_W + 1.2} />
-        </g>
-
-        {/* Dynamic cast shadow of clip, swivel ring, and crimp cap aligned to the same light */}
-        <g
-          ref={hwShadowGroupRef}
-          fill="var(--lt-clip-shadow)"
-          transform="translate(3.5 5.3)"
-        >
-          <g ref={clipShadowRef} transform={REST_HARDWARE}>
-            <rect x={-5} y={-1} width={10} height={CLIP_DROP + 2} rx={2.6} />
-            <rect x={-16} y={CLIP_DROP - 6} width={32} height={15} rx={3.5} />
-          </g>
-          <g ref={ringShadowRef} transform={REST_HARDWARE} fill="none">
-            <circle r={4.6} stroke="var(--lt-clip-shadow)" strokeWidth={2.6} />
-          </g>
-          <g ref={capShadowRef} transform={REST_HARDWARE}>
-            <rect x={-3.2} y={-9} width={6.4} height={6} rx={1.6} />
-            <rect x={-12} y={-23} width={24} height={15} rx={3} />
-          </g>
-        </g>
 
         {(["l", "r"] as const).map((side) => (
           <g key={side} ref={side === "l" ? strapGroupLRef : strapGroupRRef} fill="none">
@@ -1056,8 +1103,10 @@ export function IdCard() {
           </g>
         ))}
 
-        {/* Clip: tab through the ring and clamp gripping the card's top edge (rotates with card) */}
+        {/* Clip: tab through the ring and clamp gripping the card's top edge (flush contact AO only) */}
         <g ref={clipRef} transform={REST_HARDWARE}>
+          {/* Razor-thin AO contact crease directly beneath the clamp edge where it grips the PVC */}
+          <rect x={-16.5} y={CLIP_DROP + 8.4} width={33} height={3.2} rx={1.5} fill="url(#idc-clamp-ao)" />
           <rect x={-5} y={-1} width={10} height={CLIP_DROP + 2} rx={2.6} fill="url(#idc-metal-h)" stroke="rgba(0,0,0,0.3)" strokeWidth={0.5} />
           <circle cx={0} cy={3.4} r={2} fill="#0b0c10" />
           <rect x={-16} y={CLIP_DROP - 6} width={32} height={15} rx={3.5} fill="url(#idc-metal-v)" stroke="rgba(0,0,0,0.35)" strokeWidth={0.6} />

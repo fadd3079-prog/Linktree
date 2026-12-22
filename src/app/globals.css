@@ -73,10 +73,11 @@
   --lt-avatar-shadow: rgba(0, 0, 0, 0.08);
   --lt-id-shadow: rgba(15, 23, 42, 0.24);
   --lt-id-shadow-tight: rgba(15, 23, 42, 0.14);
-  --lt-id-shadow-near: rgba(15, 23, 42, 0.22);
-  --lt-id-shadow-far: rgba(15, 23, 42, 0.17);
-  --lt-strap-shadow: rgba(15, 23, 42, 0.24);
-  --lt-clip-shadow: rgba(15, 23, 42, 0.28);
+  --lt-id-shadow-near: rgba(15, 23, 42, 0.19);
+  --lt-id-shadow-far: rgba(15, 23, 42, 0.14);
+  --lt-strap-shadow: rgba(15, 23, 42, 0.11);
+  --lt-strap-shadow-core: rgba(15, 23, 42, 0.17);
+  --lt-clip-shadow: rgba(15, 23, 42, 0.14);
   --lt-id-edge-hi: rgba(248, 250, 252, 0.96);
   --lt-id-edge-mid: rgba(203, 213, 225, 0.92);
   --lt-id-edge-lo: rgba(148, 163, 184, 0.88);
@@ -185,10 +186,11 @@
   --lt-avatar-shadow: rgba(0, 0, 0, 0.45);
   --lt-id-shadow: rgba(0, 0, 0, 0.62);
   --lt-id-shadow-tight: rgba(0, 0, 0, 0.42);
-  --lt-id-shadow-near: rgba(0, 0, 0, 0.78);
-  --lt-id-shadow-far: rgba(0, 0, 0, 0.58);
-  --lt-strap-shadow: rgba(0, 0, 0, 0.58);
-  --lt-clip-shadow: rgba(0, 0, 0, 0.66);
+  --lt-id-shadow-near: rgba(0, 0, 0, 0.72);
+  --lt-id-shadow-far: rgba(0, 0, 0, 0.52);
+  --lt-strap-shadow: rgba(0, 0, 0, 0.30);
+  --lt-strap-shadow-core: rgba(0, 0, 0, 0.42);
+  --lt-clip-shadow: rgba(0, 0, 0, 0.34);
   --lt-id-edge-hi: rgba(148, 155, 168, 0.92);
   --lt-id-edge-mid: rgba(82, 87, 99, 0.94);
   --lt-id-edge-lo: rgba(38, 41, 49, 0.96);
@@ -379,14 +381,20 @@
 .idc-shadow-near {
   background: var(--lt-id-shadow-near);
   filter: blur(11px);
-  opacity: 0.72;
-  transform: translate3d(3px, 5px, 0);
+  opacity: 0.76;
 }
 
 .idc-shadow-far {
   background: var(--lt-id-shadow-far);
-  filter: blur(30px);
-  opacity: 0.48;
+  filter: blur(32px);
+  opacity: 0.38;
+}
+
+.idc-shadow-plane-near {
+  transform: translate3d(3px, 5px, 0);
+}
+
+.idc-shadow-plane-far {
   transform: translate3d(7px, 11px, 0);
 }
 
