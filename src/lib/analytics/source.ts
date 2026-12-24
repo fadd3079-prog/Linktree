@@ -1,8 +1,10 @@
+import { isTikTokUserAgent } from "@/lib/analytics/utils";
+
 const UTM_RULES: Array<[RegExp, string]> = [
   [/^(instagram|ig|insta|l\.instagram|instagram\.com)/i, "Instagram"],
   [/^(github|gh|github\.com|gist\.github\.com)/i, "GitHub"],
   [/^(google|google\.)/i, "Google"],
-  [/^(tiktok|tt|tiktok\.com|vm\.tiktok\.com)/i, "TikTok"],
+  [/^(tiktok|tt|tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com)/i, "TikTok"],
   [/^(whatsapp|wa|wa\.me|whatsapp\.com|api\.whatsapp\.com)/i, "WhatsApp"],
   [/^(youtube|yt|youtube\.com|youtu\.be)/i, "YouTube"],
   [/^(linkedin|li|linkedin\.com|lnkd\.in)/i, "LinkedIn"],
@@ -15,7 +17,7 @@ const DOMAIN_RULES: Array<[RegExp, string]> = [
   [/(^|\.)instagram\.com$/i, "Instagram"],
   [/(^|\.)github\.com$/i, "GitHub"],
   [/(^|\.)google\.[a-z.]+$/i, "Google"],
-  [/(^|\.)tiktok\.com$/i, "TikTok"],
+  [/(^|\.)(tiktok|tiktokv)\.com$/i, "TikTok"],
   [/(^|\.)(whatsapp\.com|wa\.me)$/i, "WhatsApp"],
   [/(^|\.)(youtube\.com|youtu\.be)$/i, "YouTube"],
   [/(^|\.)(linkedin\.com|lnkd\.in)$/i, "LinkedIn"],
@@ -37,6 +39,7 @@ export function classifySource(input: {
   referrer?: string | null;
   utmSource?: string | null;
   selfHost?: string | null;
+  userAgent?: string | null;
 }): { source: string; domain: string | null } {
   const domain = extractDomain(input.referrer);
   const selfHost = (input.selfHost ?? "").toLowerCase().replace(/^www\./, "");
@@ -53,7 +56,16 @@ export function classifySource(input: {
     };
   }
 
-  if (!externalDomain) return { source: "Direct", domain: null };
-  const match = DOMAIN_RULES.find(([re]) => re.test(externalDomain));
-  return { source: match ? match[1] : "Other", domain: externalDomain };
+  if (externalDomain) {
+    const match = DOMAIN_RULES.find(([re]) => re.test(externalDomain));
+    return { source: match ? match[1] : "Other", domain: externalDomain };
+  }
+
+  // TikTok's "Open anyway" interstitial strips document.referrer, so fall back
+  // to unambiguous TikTok in-app WebView tokens when both UTM and referrer are absent.
+  if (isTikTokUserAgent(input.userAgent)) {
+    return { source: "TikTok", domain: null };
+  }
+
+  return { source: "Direct", domain: null };
 }

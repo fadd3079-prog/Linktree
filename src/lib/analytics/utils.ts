@@ -8,6 +8,15 @@ export function detectBot(userAgent: string): boolean {
   return BOT_UA_PATTERN.test(userAgent);
 }
 
+/** Matches TikTok's real in-app WebView tokens (including SEA/ID `trill_` and `AppName/trill`). */
+export const TIKTOK_UA_PATTERN =
+  /\b(bytedancewebview|musical_ly|tiktok|aweme|trill_\d+)\b|\bappname\/(trill|musical_ly)\b|\bbytelocale\//i;
+
+export function isTikTokUserAgent(userAgent: string | null | undefined): boolean {
+  if (!userAgent) return false;
+  return TIKTOK_UA_PATTERN.test(userAgent);
+}
+
 const LOCAL_IP_SET = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1", "0.0.0.0", "localhost"]);
 const LOCAL_URL_RE = /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?(\/|$)/i;
 
@@ -94,7 +103,7 @@ export function formatPercentId(value: number): string {
 
 export function normalizeBrowserLabel(rawBrowser: string | null | undefined, userAgent = ""): string {
   const ua = userAgent.toLowerCase();
-  if (ua.includes("bytedancewebview") || ua.includes("musical_ly") || ua.includes("tiktok")) {
+  if (isTikTokUserAgent(ua)) {
     return "TikTok In-App";
   }
   if (ua.includes("instagram")) return "Instagram In-App";
@@ -102,7 +111,7 @@ export function normalizeBrowserLabel(rawBrowser: string | null | undefined, use
   if (ua.includes("fban/") || ua.includes("fbav/")) return "Facebook In-App";
   if (ua.includes("line/")) return "LINE In-App";
   if (ua.includes("whatsapp/")) return "WhatsApp In-App";
-  if (ua.includes("twitter") || ua.includes("x/")) return "X / Twitter In-App";
+  if (ua.includes("twitter") || /\sx\/\d/.test(ua)) return "X / Twitter In-App";
   if (ua.includes("gsa/")) return "Google App";
   if (ua.includes("; wv)") || ua.includes("version/4.0 chrome/")) return "Android WebView";
 

@@ -139,6 +139,7 @@ export async function POST(request: NextRequest) {
       referrer: resolvedReferrer || cleanReferer,
       utmSource: resolvedUtmSource,
       selfHost: request.nextUrl.hostname,
+      userAgent: agent.userAgent,
     });
     resolvedSource = classified.source;
     resolvedDomain = classified.domain;

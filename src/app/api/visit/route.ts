@@ -86,6 +86,7 @@ export async function POST(request: NextRequest) {
     referrer: cleanReferrer,
     utmSource: payload.utmSource,
     selfHost: request.nextUrl.hostname,
+    userAgent: agent.userAgent,
   });
 
   const supabase = createAdminClient();
